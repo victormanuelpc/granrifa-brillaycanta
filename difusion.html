@@ -500,7 +500,7 @@ function pintarSeguir() { const f = $('#g-filtro').value, q = consulta($('#g-bus
     return `<div class="item" data-id="${esc(c.id)}"><div class="fila" style="justify-content:space-between"><div><b>${esc(c.f)}</b>
       <div class="sub">Saludado ${hace(x.s1)}${x.r ? ' · respondió' : ''}${x.s2 ? ' · invitación enviada ' + hace(x.s2) : ''}</div></div>
       <div class="fila">${!x.s2 ? `<button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="yainv" title="Ya le envié la invitación por mi celular">Ya se la envié</button><button class="btn verde" data-acc="enlace">Respondió → Enviar invitación ↗</button>` : ''}
-      ${x.s2 && !x.c ? `<button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="vender">Apartó → registrar en el panel</button><button class="btn peq" data-acc="compro">Compró o apoyó ✓</button>` : ''}
+      ${x.s2 && !x.c ? `<button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="enlace">Reenviar invitación ↗</button><button class="btn peq" data-acc="vender">Apartó → registrar en el panel</button><button class="btn peq" data-acc="compro">Compró o apoyó ✓</button>` : ''}
       ${x.c ? `<span class="pill p-oro">Apoyó ✓</span><button class="btn peq" data-acc="nocompro">Deshacer</button>` : ''}</div></div></div>`; }).join(''); }
 $('#g-filtro').addEventListener('change', pintarSeguir); $('#s-buscar').addEventListener('input', pintarSaludar); $('#g-buscar').addEventListener('input', pintarSeguir);
 $('#g-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[data-acc]'); if (!b) return; const c = porId[b.closest('.item').dataset.id], x = est(c);
