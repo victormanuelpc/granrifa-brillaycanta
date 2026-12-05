@@ -155,9 +155,11 @@ td select{padding:4px 6px}
   </div>
   <div class="card">
     <h3 style="margin-top:0">Segundo mensaje (la invitación a la rifa)</h3>
-    <p class="ayuda"><b>{enlace}</b> se cambia por la dirección de la página de la campaña.</p>
+    <p class="ayuda"><b>{enlace}</b> se cambia solo por la dirección de su página: <b id="a-enlace"></b></p>
     <label class="sub">Tuteando</label><textarea id="a-seg-tu" rows="5"></textarea>
+    <div class="sub" style="margin-top:6px">Así le llega a la persona:</div><div class="msg" id="a-prev-tu"></div>
     <label class="sub">De usted</label><textarea id="a-seg-usted" rows="5"></textarea>
+    <div class="sub" style="margin-top:6px">Así le llega a la persona:</div><div class="msg" id="a-prev-usted"></div>
   </div>
   <div class="card fila">
     <label>Límite diario <input type="number" id="a-limite" min="5" max="200" style="width:80px"></label>
@@ -443,9 +445,12 @@ $('#g-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[
   guardar(); pintarSeguir(); });
 
 // ---------- 5. Ajustes ----------
-function pintarAjustes() { $('#a-tu').value = CFG.tu.join('\n'); $('#a-usted').value = CFG.usted.join('\n'); $('#a-seg-tu').value = CFG.segTu; $('#a-seg-usted').value = CFG.segUsted;
+document.getElementById('a-enlace').textContent = ENLACE;
+function previas() { const v = (id) => (document.getElementById(id) || {}).value || ''; $('#a-prev-tu').textContent = rellenar(v('a-seg-tu'), 'Ana'); $('#a-prev-usted').textContent = rellenar(v('a-seg-usted'), 'Ana'); }
+function pintarAjustes() { setTimeout(previas, 0); $('#a-tu').value = CFG.tu.join('\n'); $('#a-usted').value = CFG.usted.join('\n'); $('#a-seg-tu').value = CFG.segTu; $('#a-seg-usted').value = CFG.segUsted;
   $('#a-limite').value = CFG.limite; $('#a-pausa').value = CFG.pausa; $('#a-abrir').value = CFG.abrir;
   $('#a-ultimo').textContent = CFG.respaldo ? `Último respaldo: ${new Date(CFG.respaldo).toLocaleString('es-CO')}. Descárguelo cada cierto tiempo: si borra los datos del navegador, con el respaldo recupera todo.` : 'Aún no ha descargado ningún respaldo. Hágalo de vez en cuando: si se borran los datos del navegador, con el respaldo recupera todo.'; }
+$('#p-ajustes').addEventListener('input', (ev) => { if (/a-seg-/.test(ev.target.id)) previas(); });
 $('#p-ajustes').addEventListener('change', (ev) => { const t = ev.target;
   if (t.id === 'a-tu') CFG.tu = t.value.split('\n').filter((s) => s.trim());
   if (t.id === 'a-usted') CFG.usted = t.value.split('\n').filter((s) => s.trim());
