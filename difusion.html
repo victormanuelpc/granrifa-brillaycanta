@@ -326,6 +326,8 @@ function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify({ e: E, c:
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// si lo buscado es un número (con espacios, guiones o +), se compara solo con los dígitos
+const consulta = (v) => { const t = String(v || '').trim(); return /^[\d\s+()-]{4,}$/.test(t) ? t.replace(/\D/g, '') : sinAcento(t); };
 const sinAcento = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 CONTACTOS.forEach((c) => { c.b = sinAcento(c.f + ' ' + c.t.join(' ') + ' ' + c.o + ' ' + c.id); });
 const est = (c) => E[c.id] || (E[c.id] = {});
@@ -353,7 +355,7 @@ $('#tabs').addEventListener('click', (ev) => { const b = ev.target.closest('butt
 
 // ---------- 1. Revisar ----------
 let cola = [], pos = 0, historial = [];
-function armarCola() { const f = $('#r-fav').checked, q = sinAcento($('#r-buscar').value.trim());
+function armarCola() { const f = $('#r-fav').checked, q = consulta($('#r-buscar').value);
   cola = CONTACTOS.filter((c) => c.v && decision(c) === 'pend' && (!f || c.e) && (!q || c.b.includes(q))).sort((a, b) => b.e - a.e); pos = 0; }
 function pintarRevisar() {
   if (!cola.length || pos >= cola.length) armarCola();
@@ -399,7 +401,7 @@ $('#l-grupo').innerHTML += opcionesGrupo; $('#l-masivo-grupo').innerHTML = opcio
 $('#l-chips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-q]'); if (!b) return; sugeridos = false; $('#l-buscar').value = b.dataset.q; pintarLista(); });
 $('#l-sugeridos').addEventListener('click', () => { sugeridos = true; $('#l-buscar').value = ''; pintarLista(); });
 ['#l-buscar', '#l-estado', '#l-grupo', '#l-fav'].forEach((s) => $(s).addEventListener(s === '#l-buscar' ? 'input' : 'change', () => { if (s === '#l-buscar') sugeridos = false; pintarLista(); }));
-function filtrar() { const q = sinAcento($('#l-buscar').value.trim()), e = $('#l-estado').value, g = $('#l-grupo').value, f = $('#l-fav').checked;
+function filtrar() { const q = consulta($('#l-buscar').value), e = $('#l-estado').value, g = $('#l-grupo').value, f = $('#l-fav').checked;
   return CONTACTOS.filter((c) => (!q || c.b.includes(q)) && (!e || decision(c) === e) && (!g || (E[c.id] && E[c.id].g === g)) && (!f || c.e)
     && (!sugeridos || SUGERIDOS.some((s) => c.b.includes(s)))); }
 function filaLista(c) { const d = decision(c), x = E[c.id] || {};
@@ -469,7 +471,7 @@ function pintarSaludar() {
   const h = hoyIni(); const hoy = Object.values(E).filter((x) => x.s1 >= h && x.v1 !== '(por el celular)').length;
   $('#s-hoy').textContent = `Hoy: ${hoy} de ${CFG.limite} saludos`;
   $('#s-alerta').innerHTML = hoy >= CFG.limite ? '<div class="alerta">Ya llegó al límite de hoy. Mejor siga mañana: así WhatsApp lo ve como conversación normal.</div>' : '';
-  const qs = sinAcento(($('#s-buscar') || {}).value || '').trim();
+  const qs = consulta(($('#s-buscar') || {}).value || '');
   const pend = CONTACTOS.filter((c) => E[c.id] && E[c.id].d === 'si' && !E[c.id].s1 && (!qs || c.b.includes(qs))).sort((a, b) => (ORDEN[E[a.id].g] - ORDEN[E[b.id].g]) || (b.e - a.e));
   if (!pend.length) { $('#s-lista').innerHTML = qs ? '<p style="margin:0">Nadie pendiente por saludar con ese nombre. Si ya lo saludó, búsquelo en la pestaña 4. Seguimiento.</p>' : '<p style="margin:0">No hay contactos pendientes por saludar. Marque algunos con «Sí» en la pestaña 1.</p>'; return; }
   $('#s-lista').innerHTML = `<p class="sub" style="margin-top:0">${pend.length} por saludar. Se muestran los primeros 15.</p>` + pend.slice(0, 15).map((c, i) => `
@@ -490,7 +492,7 @@ $('#s-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[
 
 // ---------- 4. Seguimiento ----------
 function hace(ts) { const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`; }
-function pintarSeguir() { const f = $('#g-filtro').value, q = sinAcento($('#g-buscar').value.trim());
+function pintarSeguir() { const f = $('#g-filtro').value, q = consulta($('#g-buscar').value);
   const lista = CONTACTOS.filter((c) => { const x = E[c.id]; if (!x || !x.s1) return false; if (q && !c.b.includes(q)) return false;
     return f === 'esperando' ? !x.s2 : f === 'enlace' ? x.s2 && !x.c : x.c; }).sort((a, b) => E[b.id].s1 - E[a.id].s1);
   if (!lista.length) { $('#g-lista').innerHTML = '<p style="margin:0">Nada por aquí todavía.</p>'; return; }
