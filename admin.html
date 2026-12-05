@@ -58,6 +58,7 @@ td .acciones{display:flex;gap:6px;flex-wrap:wrap}
 
 <script src="datos.js?v=20261204b"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script type="module">
 import { CONFIG_FIREBASE } from './js/config.js';
 import * as fb from './js/fb.js';
@@ -190,6 +191,11 @@ function arrancar() {
       <div id="s-res" style="margin-top:10px"></div>
       <p style="margin-bottom:0"><button class="btn wa" id="s-avisar" style="display:none">📣 Avisar el resultado a los compradores</button></p>
     </div>
+    <div class="tarjeta"><h2>📁 Boletas de sus clientes</h2>
+      <p class="peq" style="margin-top:0">Cada cliente queda con su carpeta (con su nombre) y adentro su boleta DEBE y, cuando pague, la PAGÓ.</p>
+      <div id="carpeta-box"></div>
+      <p style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn gris" id="zip">⬇ Descargar todas las boletas (ZIP)</button> <span class="peq" id="zip-info"></span></p>
+    </div>
     <div class="tarjeta"><h2>Exportar</h2><button class="btn gris" id="excel">⬇ Descargar Excel de las 500 boletas</button></div>`;
   $('#v-vend').value = /pedro/i.test(quien()) ? 'pedro' : 'victor';
   $('#v-recibe').value = /pedro/i.test(quien()) ? 'Pedro' : 'Víctor';
@@ -201,6 +207,8 @@ function arrancar() {
   $('#v-guardar').onclick = registrarVenta;
   $('#s-buscar').onclick = sorteo;
   $('#excel').onclick = excel;
+  $('#zip').onclick = descargarZip;
+  iniciarCarpeta();
   fb.onValue(r('rifa/estado'), (s) => { ESTADO = s.val() || {}; EST_L = true; pintar(); programarSync(); });
   fb.onValue(r('rifa3/b'), (s) => { R3 = s.val() || {}; pintar(); programarSync(); });
   fb.onValue(r('rifa3pub'), (s) => { PUB = s.val() || {}; programarSync(); });
@@ -264,6 +272,7 @@ function pintar() {
       </div></td></tr>`;
   }).join('') : (libre ? '' : `<tr><td colspan="5" class="peq">${busca ? 'Ninguna boleta registrada coincide con la búsqueda.' : 'No hay boletas en esta lista.'}</td></tr>`));
   $('#filas').onclick = accion;
+  programarCarpeta();
   const web = todas.filter((x) => !x.d.fisica);
   const por = (q) => web.filter((x) => talonarioDe(x.n) === q).map((x) => x.id).join(', ') || 'ninguna';
   $('#retirar').innerHTML = `Si alguien aparta por la página (o por el enlace de un vendedor), esa boleta física ya no se puede vender: sáquela del talonario y guárdela.<br><b>Talonario de Víctor:</b> ${por('Víctor')}<br><b>Talonario de Pedro:</b> ${por('Pedro')}`;
@@ -353,6 +362,81 @@ function avisarResultado() {
     <p><button class="btn gris" id="m-cerrar">Cerrar</button></p>`);
   $('#m-cerrar').onclick = cerrarModal;
   $('#av-lista').onclick = (e) => { const a = e.target.closest('[data-av]'); if (a) { a.textContent = '✔ Abierto'; a.classList.remove('wa'); a.classList.add('gris'); } };
+}
+// ---------- Boletas en carpetas por cliente ----------
+const limpiaNombre = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+function boletasDeClientes() {
+  return filasDatos().filter((x) => x.k && x.d && x.d.nombre).map((x) => {
+    const carpeta = limpiaNombre(x.d.nombre) || ('Boleta ' + x.id);
+    const base = `Boleta_${x.id}_${p3(par(x.n))}`;
+    const pagada = x.est.e === 'pago';
+    return { x, carpeta, archivos: [{ nombre: base + '_DEBE.jpg', pagada: false }].concat(pagada ? [{ nombre: base + '_PAGO.jpg', pagada: true }] : []) };
+  });
+}
+async function imagenBoleta(x, pagada) {
+  const cv = document.createElement('canvas');
+  await dibujarBoleta(cv, { n: x.n, nombre: x.d.nombre, celular: x.d.celular, k: x.k, pagada });
+  return await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.9));
+}
+// --- Opción A: carpeta automática (Chrome / Edge) ---
+const BD = 'rifaCarpeta', ALM = 'h';
+function bd() { return new Promise((ok, mal) => { const r = indexedDB.open(BD, 1); r.onupgradeneeded = () => r.result.createObjectStore(ALM); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); }); }
+async function bdGet(k) { const d = await bd(); return new Promise((ok) => { const t = d.transaction(ALM).objectStore(ALM).get(k); t.onsuccess = () => ok(t.result); t.onerror = () => ok(null); }); }
+async function bdSet(k, v) { const d = await bd(); return new Promise((ok) => { const t = d.transaction(ALM, 'readwrite').objectStore(ALM).put(v, k); t.onsuccess = () => ok(); t.onerror = () => ok(); }); }
+let CARPETA = null, PERMISO = 'none', ocupado = false, tCarpeta = null, GUARDADAS = 0;
+async function iniciarCarpeta() {
+  const box = $('#carpeta-box'); if (!box) return;
+  if (!('showDirectoryPicker' in window)) { box.innerHTML = '<p class="peq">Para que las boletas se guarden <b>solas</b> en una carpeta, abra este panel en <b>Google Chrome</b>. En este navegador use el botón del ZIP.</p>'; return; }
+  try { CARPETA = await bdGet('carpeta'); } catch (e) { CARPETA = null; }
+  if (CARPETA) { try { PERMISO = await CARPETA.queryPermission({ mode: 'readwrite' }); } catch (e) { PERMISO = 'prompt'; } }
+  pintarCarpeta(); programarCarpeta();
+}
+function pintarCarpeta(msg) {
+  const box = $('#carpeta-box'); if (!box) return;
+  if (!CARPETA) box.innerHTML = `<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn azul" id="c-elegir">📁 Elegir carpeta para las boletas</button><span class="peq">Ej.: RIFA 3 \\ Boletas. Se hace una sola vez.</span></p>`;
+  else if (PERMISO !== 'granted') box.innerHTML = `<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn azul" id="c-activar">✔ Activar la carpeta «${esc(CARPETA.name)}»</button><button class="btn gris" id="c-elegir">Cambiar carpeta</button><span class="peq">Chrome pide confirmar el permiso cada vez que abre el panel.</span></p>`;
+  else box.innerHTML = `<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="chip pago">Guardando en «${esc(CARPETA.name)}»</span><button class="btn gris" id="c-poner">🔄 Poner al día la carpeta</button><button class="btn gris" id="c-elegir">Cambiar carpeta</button><span class="peq" id="c-estado">${msg || ''}</span></p>`;
+  const el = $('#c-elegir'); if (el) el.onclick = elegirCarpeta;
+  const ac = $('#c-activar'); if (ac) ac.onclick = async () => { try { PERMISO = await CARPETA.requestPermission({ mode: 'readwrite' }); } catch (e) {} pintarCarpeta(); programarCarpeta(0); };
+  const po = $('#c-poner'); if (po) po.onclick = () => sincronizarCarpeta(true);
+}
+async function elegirCarpeta() {
+  try { CARPETA = await window.showDirectoryPicker({ id: 'boletas-rifa', mode: 'readwrite' }); await bdSet('carpeta', CARPETA); PERMISO = 'granted'; pintarCarpeta(); sincronizarCarpeta(true); }
+  catch (e) { if (e && e.name !== 'AbortError') aviso('No se pudo usar esa carpeta.'); }
+}
+function programarCarpeta(ms = 2500) { clearTimeout(tCarpeta); if (CARPETA && PERMISO === 'granted') tCarpeta = setTimeout(() => sincronizarCarpeta(false), ms); }
+async function existe(dir, nombre) { try { await dir.getFileHandle(nombre); return true; } catch (e) { return false; } }
+async function sincronizarCarpeta(manual) {
+  if (!CARPETA || PERMISO !== 'granted' || ocupado || !RES_L) return;
+  ocupado = true; let nuevas = 0;
+  try {
+    for (const b of boletasDeClientes()) {
+      let dir = await CARPETA.getDirectoryHandle(b.carpeta, { create: true });
+      // algunos sistemas no aceptan tildes o ñ en carpetas: en ese caso se usa el nombre sin tildes
+      if (dir.isSameEntry && await dir.isSameEntry(CARPETA)) dir = await CARPETA.getDirectoryHandle(b.carpeta.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || ('Boleta ' + b.x.id), { create: true });
+      for (const a of b.archivos) {
+        if (await existe(dir, a.nombre)) continue;
+        const blob = await imagenBoleta(b.x, a.pagada);
+        const fh = await dir.getFileHandle(a.nombre, { create: true }); const w = await fh.createWritable(); await w.write(blob); await w.close();
+        nuevas++;
+      }
+    }
+    GUARDADAS += nuevas;
+    pintarCarpeta(nuevas ? `✔ ${nuevas} boleta(s) nueva(s) guardada(s) ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}` : (manual ? '✔ La carpeta ya estaba al día.' : ''));
+    if (nuevas) aviso(`📁 ${nuevas} boleta(s) guardada(s) en la carpeta.`);
+  } catch (e) {
+    if (e && e.name === 'NotAllowedError') { PERMISO = 'prompt'; pintarCarpeta(); } else pintarCarpeta('No se pudo guardar: ' + (e && e.message || e));
+  } finally { ocupado = false; }
+}
+// --- Opción B: todo en un ZIP (cualquier navegador) ---
+async function descargarZip() {
+  if (!window.JSZip) return aviso('No cargó el generador de ZIP; revisa el internet.');
+  const lista = boletasDeClientes(); if (!lista.length) return aviso('Todavía no hay boletas de clientes.');
+  const info = $('#zip-info'); const zip = new JSZip(); let i = 0;
+  for (const b of lista) { for (const a of b.archivos) { zip.folder(b.carpeta).file(a.nombre, await imagenBoleta(b.x, a.pagada)); } info.textContent = `Preparando… ${++i} de ${lista.length}`; }
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = `Boletas_clientes_${new Date().toISOString().slice(0, 10)}.zip`; document.body.appendChild(el); el.click(); el.remove();
+  info.textContent = `✔ ${lista.length} cliente(s) en el ZIP.`;
 }
 function abrirModal(html) { $('#modal-caja').innerHTML = html; $('#modal').classList.add('abierto'); }
 function cerrarModal() { $('#modal').classList.remove('abierto'); }
