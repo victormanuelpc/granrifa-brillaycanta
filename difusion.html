@@ -79,7 +79,7 @@ td select{padding:4px 6px}
     <li>Menú de la izquierda → <b>Exportar</b> → <b>Todos los contactos</b> → formato <b>CSV de Google</b> → <b>Exportar</b>.</li>
     <li>Cargue aquí el archivo <code>contacts.csv</code> que se descargó.</li>
   </ol>
-  <label class="btn azul">Cargar contacts.csv <input type="file" id="i-csv" accept=".csv,text/csv" class="oculto"></label>
+  <label class="btn azul">Cargar contacts.csv <input type="file" id="i-csv" accept=".csv,.vcf,text/csv,text/vcard,text/x-vcard" class="oculto"></label>
   <p class="sub" id="i-info">También sirve cualquier CSV con columnas «Nombre» y «Celular». Si ya trabajó con el asistente de saludos en el computador, después de cargar los contactos puede subir su respaldo en «Mensajes y respaldo».</p>
 </section>
 <div id="aviso-storage" class="alerta oculto">Este navegador no está guardando el avance. Use Firefox o Chrome normal (no ventana privada).</div>
@@ -97,6 +97,19 @@ td select{padding:4px 6px}
 
 <!-- 2. LISTA -->
 <section class="panel" id="p-lista">
+  <div class="card">
+    <h3 style="margin-top:0">➕ Agregar contactos que faltan</h3>
+    <div class="fila">
+      <input type="text" id="ag-nombre" placeholder="Nombre" style="flex:1;min-width:150px">
+      <input type="text" id="ag-cel" placeholder="Celular (ej. 3001234567)" inputmode="tel" style="width:200px">
+      <button class="btn azul" id="ag-uno">Agregar</button>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <label class="btn">Agregar desde un archivo (.vcf o .csv) <input type="file" id="ag-archivo" accept=".csv,.vcf,text/csv,text/vcard,text/x-vcard" class="oculto"></label>
+      <span class="sub">Solo se agregan los números nuevos; los que ya están no se tocan.</span>
+    </div>
+    <p class="sub" id="ag-info" style="margin-bottom:0"></p>
+  </div>
   <p class="ayuda">Busque por nombre o etiqueta (lo que está después del guion bajo, por ejemplo «Rappi» o «Salesio») y marque muchos de una vez.</p>
   <div class="card">
     <div class="fila">
@@ -218,8 +231,30 @@ const PREFIJOS = /^(dr\.?|dra\.?|doc\.?|doctor|doctora|sta\.?|sr\.?|sra\.?|srta\
 const FORMALES = /^\W*(dr|dra|doc|doctor|doctora|don|doña|ing|ingeniero|ingeniera|profesor|profesora|sr|sra|lic|padre|abogado|abogada)\b/i;
 const SIN_NOMBRE = new Set(['hijo', 'hija', 'admin', 'alarma', 'financiera', 'cliente', 'mamá', 'papá', 'esposa', 'esposo', 'novia', 'novio', 'vecino', 'vecina', 'señor', 'señora', 'taxi', 'tienda', 'ferretería', 'inmobiliaria', 'veterinaria', 'informativo', 'artículo', 'diplomado', 'proceso']);
 function sinEmoji(s) { return Array.from(s).filter((ch) => /[\p{L}\p{N}\p{P}\p{Zs}]/u.test(ch)).join('').trim(); }
+// vCard (.vcf) exportado desde la app Contactos del celular (teléfono, SIM, otras cuentas)
+function leerVCF(texto) {
+  const qp = (v) => { try { return decodeURIComponent(v.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, '%$1')); } catch (e) { return v; } };
+  const lineas = texto.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').replace(/=\r?\n/g, '=\n').split(/\r?\n/);
+  const filas = []; let f = null, nt = 0, prev = '';
+  for (let i = 0; i < lineas.length; i++) {
+    let l = lineas[i];
+    while (/ENCODING=QUOTED-PRINTABLE/i.test(l) && l.endsWith('=') && i + 1 < lineas.length) { l = l.slice(0, -1) + lineas[++i]; }
+    if (/^BEGIN:VCARD/i.test(l)) { f = {}; nt = 0; continue; }
+    if (/^END:VCARD/i.test(l)) { if (f) filas.push(f); f = null; continue; }
+    if (!f) continue;
+    const m = l.match(/^([^:]+):(.*)$/); if (!m) continue;
+    const clave = m[1].toUpperCase(); let val = /QUOTED-PRINTABLE/.test(clave) ? qp(m[2]) : m[2];
+    val = val.replace(/\\,/g, ',').replace(/\\;/g, ';');
+    if (clave.startsWith('FN')) f['First Name'] = val.trim();
+    else if (clave.startsWith('N') && !clave.startsWith('NOTE') && !clave.startsWith('NICK') && !f['First Name']) { const p = val.split(';'); f['First Name'] = [p[3], p[1], p[2], p[0]].filter(Boolean).join(' ').trim(); }
+    else if (clave.startsWith('TEL') || /\.TEL/.test(clave)) { nt++; f['Phone ' + nt + ' - Value'] = val.trim(); }
+    else if (clave.startsWith('ORG')) f['Organization Name'] = val.replace(/;+$/, '').trim();
+    else if (clave.startsWith('NOTE')) f['Notes'] = val.trim();
+  }
+  return filas;
+}
 function importarContactos(texto) {
-  const filas = leerCSV(texto); const out = {};
+  const filas = /BEGIN:VCARD/i.test(texto) ? leerVCF(texto) : leerCSV(texto); const out = {};
   const col = (f, ...nombres) => { for (const n of nombres) if (f[n] !== undefined && String(f[n]).trim()) return String(f[n]).trim(); return ''; };
   for (const f of filas) {
     let full = [col(f, 'Name Prefix'), col(f, 'First Name', 'Nombre', 'Name', 'nombre'), col(f, 'Middle Name'), col(f, 'Last Name', 'Apellido', 'Apellidos')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
@@ -379,6 +414,33 @@ function pintarLista(mas) { if (!mas) { filtrados = filtrar(); mostrados = 0; $(
   $('#l-mas').classList.toggle('oculto', mostrados >= filtrados.length); }
 $('#l-mas').addEventListener('click', () => pintarLista(true));
 const porId = Object.fromEntries(CONTACTOS.map((c) => [c.id, c]));
+function agregarNuevos(lista) {
+  const nuevos = lista.filter((c) => !porId[c.id]);
+  if (!nuevos.length) return 0;
+  const todos = CONTACTOS.map((c) => { const o = Object.assign({}, c); delete o.b; return o; }).concat(nuevos);
+  try { localStorage.setItem(CLAVE_C, JSON.stringify(todos)); } catch (e) { alert('No se pudo guardar en este navegador.'); return 0; }
+  return nuevos.length;
+}
+document.getElementById('ag-uno').addEventListener('click', () => {
+  const nombre = document.getElementById('ag-nombre').value.trim(), cel = document.getElementById('ag-cel').value.trim();
+  const info = document.getElementById('ag-info');
+  const id = normalizarNumero(cel, DATOS.indicativo || '57');
+  if (!nombre) { info.textContent = 'Escriba el nombre.'; return; }
+  if (!id) { info.textContent = 'Ese celular no parece válido. Escríbalo con 10 dígitos (ej. 3001234567) o con + y el indicativo si es de otro país.'; return; }
+  if (porId[id]) { info.textContent = 'Ese número ya está en su lista como «' + porId[id].f + '». Búsquelo en esta misma pestaña.'; return; }
+  const c = importarContactos('First Name,Phone 1 - Value\n"' + nombre.replace(/"/g, '') + '",' + (cel.startsWith('+') ? cel : id.startsWith('57') ? id.slice(2) : '+' + id))[0];
+  if (!c) { info.textContent = 'No se pudo agregar.'; return; }
+  agregarNuevos([c]); alert('«' + nombre + '» agregado. Ahora aparece en la pestaña 1. Revisar para decidir el grupo.'); location.reload();
+});
+document.getElementById('ag-archivo').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0]; if (!f) return; const info = document.getElementById('ag-info');
+  try {
+    const lista = importarContactos(await f.text());
+    const n = agregarNuevos(lista);
+    if (!n) { info.textContent = 'Ese archivo tiene ' + lista.length + ' números con WhatsApp posible, pero todos ya estaban en su lista.'; ev.target.value = ''; return; }
+    alert(n + ' contactos nuevos agregados (de ' + lista.length + ' que traía el archivo). Ahora aparecen en la pestaña 1. Revisar.'); location.reload();
+  } catch (e) { info.textContent = 'No pude leer ese archivo. Debe ser un .vcf exportado de Contactos o un .csv de Google.'; }
+});
 function refila(tr) { const c = porId[tr.dataset.id]; const n = document.createElement('tbody'); n.innerHTML = filaLista(c); tr.replaceWith(n.firstElementChild); }
 $('#l-tabla').addEventListener('change', (ev) => { const tr = ev.target.closest('tr'); if (!tr) return; const c = porId[tr.dataset.id], x = est(c);
   if (ev.target.dataset.acc === 'g' && ev.target.value) { x.d = 'si'; x.g = ev.target.value; }
