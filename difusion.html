@@ -153,7 +153,7 @@ td select{padding:4px 6px}
 <section class="panel" id="p-seguir">
   <p class="ayuda">Cuando alguien le responda, toque <b>Enviar invitación</b>: se abre su chat con el mensaje de la Corporación y el enlace de la página. Si aparta una boleta, toque <b>Apartó → registrar en el panel</b> y sus datos quedan listos en «Registrar una venta».</p>
   <div class="card fila">
-    <select id="g-filtro"><option value="esperando">Esperando respuesta</option><option value="enlace">Invitación enviada</option><option value="compro">Compraron / apoyaron</option></select>
+    <select id="g-filtro"><option value="esperando">Esperando respuesta</option><option value="enlace">Invitación enviada</option><option value="compro">Compraron / apoyaron</option><option value="sinwa">Números sin WhatsApp</option></select>
     <input type="text" id="g-buscar" placeholder="Buscar…" style="flex:1;min-width:160px">
   </div>
   <div class="card" id="g-lista"></div>
@@ -340,7 +340,7 @@ const numBonito = (c) => c.v ? '+' + c.id.slice(0, 2) + ' ' + c.id.slice(2) : c.
 
 function pintarStats() {
   let si = 0, no = 0, sal = 0, resp = 0, enl = 0, comp = 0, hoy = 0; const h = hoyIni();
-  for (const id in E) { const x = E[id]; if (x.d === 'si') si++; if (x.d === 'no') no++; if (x.s1) { sal++; if (x.s1 >= h) hoy++; } if (x.r) resp++; if (x.s2) enl++; if (x.c) comp++; }
+  for (const id in E) { const x = E[id]; if (x.d === 'si') si++; if (x.d === 'no') no++; if (x.s1 && !x.sinwa) { sal++; if (x.s1 >= h && x.v1 !== '(por el celular)') hoy++; } if (x.r) resp++; if (x.s2) enl++; if (x.c) comp++; }
   const val = CONTACTOS.filter((c) => c.v).length;
   $('#stats').innerHTML = `<span>Contactos <b>${val}</b></span><span>Sin revisar <b>${val - si - no}</b></span><span class="p-si">Sí <b>${si}</b></span><span class="p-no">No <b>${no}</b></span><span>Saludados <b>${sal}</b> (hoy ${hoy})</span><span>Respondieron <b>${resp}</b></span><span>Invitación enviada <b>${enl}</b></span><span class="p-oro">Apoyaron <b>${comp}</b></span>`;
 }
@@ -468,7 +468,7 @@ function abrirWA(num, texto) { const t = encodeURIComponent(texto);
 let esperaHasta = 0, reloj = null;
 const ORDEN = Object.fromEntries(GRUPOS.map(([k], i) => [k, i]));
 function pintarSaludar() {
-  const h = hoyIni(); const hoy = Object.values(E).filter((x) => x.s1 >= h && x.v1 !== '(por el celular)').length;
+  const h = hoyIni(); const hoy = Object.values(E).filter((x) => x.s1 >= h && x.v1 !== '(por el celular)' && !x.sinwa).length;
   $('#s-hoy').textContent = `Hoy: ${hoy} de ${CFG.limite} saludos`;
   $('#s-alerta').innerHTML = hoy >= CFG.limite ? '<div class="alerta">Ya llegó al límite de hoy. Mejor siga mañana: así WhatsApp lo ve como conversación normal.</div>' : '';
   const qs = consulta(($('#s-buscar') || {}).value || '');
@@ -494,17 +494,19 @@ $('#s-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[
 function hace(ts) { const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`; }
 function pintarSeguir() { const f = $('#g-filtro').value, q = consulta($('#g-buscar').value);
   const lista = CONTACTOS.filter((c) => { const x = E[c.id]; if (!x || !x.s1) return false; if (q && !c.b.includes(q)) return false;
+    if (x.sinwa) return f === 'sinwa'; if (f === 'sinwa') return false;
     return f === 'esperando' ? !x.s2 : f === 'enlace' ? x.s2 && !x.c : x.c; }).sort((a, b) => E[b.id].s1 - E[a.id].s1);
   if (!lista.length) { $('#g-lista').innerHTML = '<p style="margin:0">Nada por aquí todavía.</p>'; return; }
   $('#g-lista').innerHTML = lista.slice(0, 200).map((c) => { const x = E[c.id];
     return `<div class="item" data-id="${esc(c.id)}"><div class="fila" style="justify-content:space-between"><div><b>${esc(c.f)}</b>
       <div class="sub">Saludado ${hace(x.s1)}${x.r ? ' · respondió' : ''}${x.s2 ? ' · invitación enviada ' + hace(x.s2) : ''}</div></div>
-      <div class="fila">${!x.s2 ? `<button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="yainv" title="Ya le envié la invitación por mi celular">Ya se la envié</button><button class="btn verde" data-acc="enlace">Respondió → Enviar invitación ↗</button>` : ''}
+      <div class="fila">${!x.s2 ? `<button class="btn peq rojo" data-acc="sinwa" title="WhatsApp dijo que el número no es válido o es de otra persona">Sin WhatsApp ✕</button><button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="yainv" title="Ya le envié la invitación por mi celular">Ya se la envié</button><button class="btn verde" data-acc="enlace">Respondió → Enviar invitación ↗</button>` : ''}
       ${x.s2 && !x.c ? `<button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="enlace">Reenviar invitación ↗</button><button class="btn peq" data-acc="vender">Apartó → registrar en el panel</button><button class="btn peq" data-acc="compro">Compró o apoyó ✓</button>` : ''}
       ${x.c ? `<span class="pill p-oro">Apoyó ✓</span><button class="btn peq" data-acc="nocompro">Deshacer</button>` : ''}</div></div></div>`; }).join(''); }
 $('#g-filtro').addEventListener('change', pintarSeguir); $('#s-buscar').addEventListener('input', pintarSaludar); $('#g-buscar').addEventListener('input', pintarSeguir);
 $('#g-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[data-acc]'); if (!b) return; const c = porId[b.closest('.item').dataset.id], x = est(c);
   if (b.dataset.acc === 'chat') { abrirWA(c.id, ''); return; }
+  if (b.dataset.acc === 'sinwa') { x.sinwa = Date.now(); x.d = 'no'; delete x.g; guardar(); pintarSeguir(); return; }
   if (b.dataset.acc === 'yainv') { x.r = x.r || Date.now(); x.s2 = Date.now(); guardar(); pintarSeguir(); return; }
   if (b.dataset.acc === 'enlace') { abrirWA(c.id, rellenar(usaUsted(c) ? CFG.segUsted : CFG.segTu, nombreDe(c))); x.r = x.r || Date.now(); x.s2 = Date.now(); }
   if (b.dataset.acc === 'vender') { try { localStorage.setItem('rifaVentaPendiente', JSON.stringify({ nombre: c.f.split(' / ')[0].split('_')[0].trim(), cel: c.id.startsWith('57') ? c.id.slice(2) : '+' + c.id })); } catch (e) {} x.c = Date.now(); guardar(); window.open('admin.html#vender', 'panel'); pintarSeguir(); return; }
