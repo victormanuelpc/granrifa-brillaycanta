@@ -192,7 +192,7 @@ function arrancar() {
       <p style="margin-bottom:0"><button class="btn wa" id="s-avisar" style="display:none">📣 Avisar el resultado a los compradores</button></p>
     </div>
     <div class="tarjeta"><h2>📁 Boletas de sus clientes</h2>
-      <p class="peq" style="margin-top:0">Cada cliente queda con su carpeta (con su nombre) y adentro su boleta DEBE y, cuando pague, la PAGÓ.</p>
+      <p class="peq" style="margin-top:0">Cada cliente queda con su carpeta (con su nombre) y adentro su boleta DEBE, el comprobante de pago que suba y, cuando confirme el pago, la boleta PAGÓ.</p>
       <div id="carpeta-box"></div>
       <p style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn gris" id="zip">⬇ Descargar todas las boletas (ZIP)</button> <span class="peq" id="zip-info"></span></p>
     </div>
@@ -370,8 +370,18 @@ function boletasDeClientes() {
     const carpeta = limpiaNombre(x.d.nombre) || ('Boleta ' + x.id);
     const base = `Boleta_${x.id}_${p3(par(x.n))}`;
     const pagada = x.est.e === 'pago';
-    return { x, carpeta, archivos: [{ nombre: base + '_DEBE.jpg', pagada: false }].concat(pagada ? [{ nombre: base + '_PAGO.jpg', pagada: true }] : []) };
+    const arch = [{ nombre: base + '_DEBE.jpg', pagada: false }].concat(pagada ? [{ nombre: base + '_PAGO.jpg', pagada: true }] : []);
+    // comprobante de pago que subió el cliente (uno por cada vez que lo suba)
+    if (x.d.tc) { const f = new Date(x.d.tc); const sello = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}_${String(f.getHours()).padStart(2, '0')}${String(f.getMinutes()).padStart(2, '0')}`; arch.push({ nombre: `Comprobante_${x.id}_${sello}`, comprobante: true }); }
+    return { x, carpeta, archivos: arch };
   });
+}
+// trae el comprobante guardado (imagen o PDF) y lo devuelve como archivo
+async function comprobanteDe(x) {
+  const s = await fb.get(r(`rifa/comprobantes/${x.id}/${x.k}`)); const c = s.val(); if (!c || !c.b64) return null;
+  const bin = atob(c.b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const ext = /pdf/i.test(c.mime) ? 'pdf' : /png/i.test(c.mime) ? 'png' : 'jpg';
+  return { blob: new Blob([u], { type: c.mime || 'image/jpeg' }), ext };
 }
 async function imagenBoleta(x, pagada) {
   const cv = document.createElement('canvas');
@@ -415,6 +425,12 @@ async function sincronizarCarpeta(manual) {
       // algunos sistemas no aceptan tildes o ñ en carpetas: en ese caso se usa el nombre sin tildes
       if (dir.isSameEntry && await dir.isSameEntry(CARPETA)) dir = await CARPETA.getDirectoryHandle(b.carpeta.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || ('Boleta ' + b.x.id), { create: true });
       for (const a of b.archivos) {
+        if (a.comprobante) {
+          if ((await existe(dir, a.nombre + '.jpg')) || (await existe(dir, a.nombre + '.png')) || (await existe(dir, a.nombre + '.pdf'))) continue;
+          const c = await comprobanteDe(b.x); if (!c) continue;
+          const fc = await dir.getFileHandle(a.nombre + '.' + c.ext, { create: true }); const wc = await fc.createWritable(); await wc.write(c.blob); await wc.close();
+          nuevas++; continue;
+        }
         if (await existe(dir, a.nombre)) continue;
         const blob = await imagenBoleta(b.x, a.pagada);
         const fh = await dir.getFileHandle(a.nombre, { create: true }); const w = await fh.createWritable(); await w.write(blob); await w.close();
@@ -422,8 +438,8 @@ async function sincronizarCarpeta(manual) {
       }
     }
     GUARDADAS += nuevas;
-    pintarCarpeta(nuevas ? `✔ ${nuevas} boleta(s) nueva(s) guardada(s) ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}` : (manual ? '✔ La carpeta ya estaba al día.' : ''));
-    if (nuevas) aviso(`📁 ${nuevas} boleta(s) guardada(s) en la carpeta.`);
+    pintarCarpeta(nuevas ? `✔ ${nuevas} archivo(s) nuevo(s) guardado(s) ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}` : (manual ? '✔ La carpeta ya estaba al día.' : ''));
+    if (nuevas) aviso(`📁 ${nuevas} archivo(s) guardado(s) en la carpeta.`);
   } catch (e) {
     if (e && e.name === 'NotAllowedError') { PERMISO = 'prompt'; pintarCarpeta(); } else pintarCarpeta('No se pudo guardar: ' + (e && e.message || e));
   } finally { ocupado = false; }
@@ -433,7 +449,9 @@ async function descargarZip() {
   if (!window.JSZip) return aviso('No cargó el generador de ZIP; revisa el internet.');
   const lista = boletasDeClientes(); if (!lista.length) return aviso('Todavía no hay boletas de clientes.');
   const info = $('#zip-info'); const zip = new JSZip(); let i = 0;
-  for (const b of lista) { for (const a of b.archivos) { zip.folder(b.carpeta).file(a.nombre, await imagenBoleta(b.x, a.pagada)); } info.textContent = `Preparando… ${++i} de ${lista.length}`; }
+  for (const b of lista) { for (const a of b.archivos) {
+    if (a.comprobante) { const c = await comprobanteDe(b.x); if (c) zip.folder(b.carpeta).file(a.nombre + '.' + c.ext, c.blob); continue; }
+    zip.folder(b.carpeta).file(a.nombre, await imagenBoleta(b.x, a.pagada)); } info.textContent = `Preparando… ${++i} de ${lista.length}`; }
   const blob = await zip.generateAsync({ type: 'blob' });
   const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = `Boletas_clientes_${new Date().toISOString().slice(0, 10)}.zip`; document.body.appendChild(el); el.click(); el.remove();
   info.textContent = `✔ ${lista.length} cliente(s) en el ZIP.`;
