@@ -143,6 +143,7 @@ td select{padding:4px 6px}
       <div class="sub" id="s-pausa"></div>
     </div>
     <div id="s-alerta"></div>
+    <div id="s-ultimo"></div>
   </div>
   <p class="ayuda">Primero solo el saludo, sin enlace. Toque <b>Saludar</b>: se abre WhatsApp con el mensaje escrito; revíselo y presione enviar. La invitación a la rifa va en el paso 4, cuando le respondan.</p>
   <div class="card fila"><input type="text" id="s-buscar" placeholder="Buscar a alguien en la lista por saludar…" style="flex:1;min-width:200px"></div>
@@ -347,7 +348,7 @@ function pintarStats() {
 
 // ---------- Pestañas ----------
 let pestaña = 'revisar';
-$('#tabs').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; pestaña = b.dataset.t;
+$('#tabs').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; pestaña = b.dataset.t; window.scrollTo(0, 0);
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === 'p-' + pestaña));
   ({ revisar: pintarRevisar, lista: pintarLista, saludar: pintarSaludar, seguir: pintarSeguir, ajustes: pintarAjustes })[pestaña]();
@@ -467,6 +468,14 @@ function abrirWA(num, texto) { const t = encodeURIComponent(texto);
 // ---------- 3. Saludar ----------
 let esperaHasta = 0, reloj = null;
 const ORDEN = Object.fromEntries(GRUPOS.map(([k], i) => [k, i]));
+let ULTIMO = null;
+function pintarUltimo() {
+  const box = $('#s-ultimo'); if (!box) return;
+  const c = ULTIMO && porId[ULTIMO], x = c && E[c.id];
+  if (!c || !x || !x.s1 || x.sinwa || x.r) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="fila" style="margin-top:10px;border-top:1px solid var(--borde);padding-top:10px;justify-content:space-between"><span class="sub">Último saludo: <b>${esc(c.f)}</b>. ¿WhatsApp dijo que el número no existe?</span><button class="btn peq rojo" id="s-sinwa">Sin WhatsApp ✕</button></div>`;
+  $('#s-sinwa').onclick = () => { x.sinwa = Date.now(); x.d = 'no'; delete x.g; guardar(); ULTIMO = null; pintarSaludar(); };
+}
 function pintarSaludar() {
   const h = hoyIni(); const hoy = Object.values(E).filter((x) => x.s1 >= h && x.v1 !== '(por el celular)' && !x.sinwa).length;
   $('#s-hoy').textContent = `Hoy: ${hoy} de ${CFG.limite} saludos`;
@@ -478,7 +487,7 @@ function pintarSaludar() {
     <div class="item" data-id="${esc(c.id)}"><div class="fila" style="justify-content:space-between"><div><b>${esc(c.f)}</b> <span class="pill p-si">${NGRUPO[E[c.id].g]}</span><div class="sub">${esc(numBonito(c))}</div></div>
       <div class="fila"><button class="btn peq rojo" data-acc="omitir">Ya no</button><button class="btn peq" data-acc="yasalude" title="Ya hablé con esta persona por mi celular">Ya lo saludé</button><button class="btn verde" data-acc="saludar">Saludar ↗</button></div></div>
       <div class="msg">${esc(saludoPara(c, CFG.rot + i))}</div></div>`).join('');
-  bloquear();
+  bloquear(); pintarUltimo();
 }
 function bloquear() { const resta = Math.ceil((esperaHasta - Date.now()) / 1000);
   document.querySelectorAll('#s-lista [data-acc=saludar]').forEach((b) => { b.disabled = resta > 0; });
@@ -487,7 +496,7 @@ function bloquear() { const resta = Math.ceil((esperaHasta - Date.now()) / 1000)
 $('#s-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[data-acc]'); if (!b || b.disabled) return; const it = b.closest('.item'); const c = porId[it.dataset.id];
   if (b.dataset.acc === 'omitir') { const x = est(c); x.d = 'no'; delete x.g; guardar(); pintarSaludar(); return; }
   if (b.dataset.acc === 'yasalude') { const x = est(c); x.s1 = Date.now(); x.v1 = '(por el celular)'; guardar(); pintarSaludar(); return; }
-  const texto = it.querySelector('.msg').textContent; abrirWA(c.id, texto);
+  const texto = it.querySelector('.msg').textContent; abrirWA(c.id, texto); ULTIMO = c.id;
   const x = est(c); x.s1 = Date.now(); x.v1 = texto; CFG.rot++; esperaHasta = Date.now() + CFG.pausa * 1000; guardar(); pintarSaludar(); });
 
 // ---------- 4. Seguimiento ----------
