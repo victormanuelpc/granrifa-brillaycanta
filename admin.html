@@ -364,7 +364,8 @@ function avisarResultado() {
   $('#av-lista').onclick = (e) => { const a = e.target.closest('[data-av]'); if (a) { a.textContent = '✔ Abierto'; a.classList.remove('wa'); a.classList.add('gris'); } };
 }
 // ---------- Boletas en carpetas por cliente ----------
-const limpiaNombre = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+// Windows no acepta carpetas que terminen en punto o espacio, ni ciertos caracteres o nombres reservados
+const limpiaNombre = (t) => { let n = String(t || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[.\s]+$/, '').replace(/^[.\s]+/, ''); if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) n += '_'; return n; };
 function boletasDeClientes() {
   return filasDatos().filter((x) => x.k && x.d && x.d.nombre).map((x) => {
     const carpeta = limpiaNombre(x.d.nombre) || ('Boleta ' + x.id);
@@ -420,7 +421,8 @@ async function sincronizarCarpeta(manual) {
   if (!CARPETA || PERMISO !== 'granted' || ocupado || !RES_L) return;
   ocupado = true; let nuevas = 0;
   try {
-    for (const b of boletasDeClientes()) {
+    const fallos = [];
+    for (const b of boletasDeClientes()) { try {
       let dir = await CARPETA.getDirectoryHandle(b.carpeta, { create: true });
       // algunos sistemas no aceptan tildes o ñ en carpetas: en ese caso se usa el nombre sin tildes
       if (dir.isSameEntry && await dir.isSameEntry(CARPETA)) dir = await CARPETA.getDirectoryHandle(b.carpeta.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || ('Boleta ' + b.x.id), { create: true });
@@ -436,9 +438,9 @@ async function sincronizarCarpeta(manual) {
         const fh = await dir.getFileHandle(a.nombre, { create: true }); const w = await fh.createWritable(); await w.write(blob); await w.close();
         nuevas++;
       }
-    }
+    } catch (e) { if (e && e.name === 'NotAllowedError') throw e; fallos.push(b.carpeta); console.warn('carpeta', b.carpeta, e); } }
     GUARDADAS += nuevas;
-    pintarCarpeta(nuevas ? `✔ ${nuevas} archivo(s) nuevo(s) guardado(s) ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}` : (manual ? '✔ La carpeta ya estaba al día.' : ''));
+    pintarCarpeta((nuevas ? `✔ ${nuevas} archivo(s) nuevo(s) guardado(s) ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}` : (manual ? '✔ La carpeta ya estaba al día.' : '')) + (fallos.length ? ` ⚠️ No se pudo crear la carpeta de: ${fallos.join(', ')}` : ''));
     if (nuevas) aviso(`📁 ${nuevas} archivo(s) guardado(s) en la carpeta.`);
   } catch (e) {
     if (e && e.name === 'NotAllowedError') { PERMISO = 'prompt'; pintarCarpeta(); } else pintarCarpeta('No se pudo guardar: ' + (e && e.message || e));
