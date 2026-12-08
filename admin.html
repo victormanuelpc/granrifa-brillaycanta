@@ -363,9 +363,10 @@ function abrirRecordatorios() {
 // Rechaza un comprobante equivocado: la boleta vuelve a DEBE sin comprobante y se le pide el correcto por WhatsApp
 async function rechazar(id, n, k, d) {
   if (!confirm(`¿Rechazar el comprobante de la boleta ${id} (${d.nombre})? La boleta sigue apartada y se le pide el comprobante correcto.`)) return;
-  await fb.update(r('rifa'), { [`comprobantes/${id}/${k}`]: null, [`reservas/${id}/${k}/tc`]: null });
+  // WhatsApp se abre primero (si se abre después de guardar, el navegador lo bloquea como ventana emergente)
   const txt = `Hola ${primerNombre(d.nombre)}, revisé lo que subiste para tu boleta ${id} y ${p3(par(n))} de la Gran Rifa Brilla & Canta, pero no es el comprobante del pago. Por favor sube el pantallazo de la transferencia de ${pesos(VALOR)} a la llave Bre-B ${DATOS.llaveDonaciones} aquí: ${enlaceDe(id, k)} ¡Gracias!`;
   window.open('https://wa.me/' + telWa(d.celular) + '?text=' + encodeURIComponent(txt), '_blank');
+  await fb.update(r('rifa'), { [`comprobantes/${id}/${k}`]: null, [`reservas/${id}/${k}/tc`]: null });
   aviso('Comprobante rechazado. Se abrió WhatsApp con el mensaje para ' + (d.nombre || 'la persona') + '.');
 }
 async function confirmar(id, k, recibe) {
