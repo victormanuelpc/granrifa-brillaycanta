@@ -1,6 +1,9 @@
 // ====== Datos que se actualizan sin tocar la página ======
 window.DATOS = {
   valor: 20000,
+  // Fecha del sorteo y desde cuándo el panel avisa que hay que recordar a los que deben
+  fechaSorteo: '2026-12-19',
+  recordarDesde: '2026-12-14',
   // WhatsApp que recibe todos los mensajes (57 + celular, sin espacios)
   whatsapp: '573044854292',
   // Llave Bre-B para pagos y donaciones

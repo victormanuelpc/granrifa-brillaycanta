@@ -46,7 +46,7 @@ ol{padding-left:20px;margin:.4em 0}
 <div class="barra"><img src="img/logo_bc.webp" alt=""><a href="index.html">Brilla &amp; Canta · Gran Rifa</a></div>
 <main id="app"><p>Cargando tu boleta…</p></main>
 
-<script src="datos.js?v=20261204b"></script>
+<script src="datos.js?v=20261208"></script>
 <script type="module">
 import { leer, guardar, actualizar, local, TS, conReintentos } from './js/rest.js';
 import { p3, par, dibujarBoleta, descargarCanvas, codigoDe } from './js/boleta.js';
@@ -93,7 +93,8 @@ function pintar(r, pagada) {
         <ol><li>Abre la app de tu banco o Nequi y elige <b>Bre-B</b> (o «enviar con llave»).</li>
         <li>Pega esta llave y envía <b>${pesos(DATOS.valor)}</b>:</li></ol>
         <div class="llave"><div><code>${esc(DATOS.llaveDonaciones)}</code><div class="gris">A nombre de ${esc(DATOS.titularLlave)}</div></div><button class="btn btn-azul" id="copiar">Copiar</button></div>
-        <ol start="3"><li>Toma una foto o captura del comprobante y súbela aquí:</li></ol>
+        <ol start="3"><li>Toma un <b>pantallazo de la transferencia</b> en tu app del banco o Nequi (donde se ve que enviaste los $20.000) y súbelo aquí:</li></ol>
+        <p class="gris" style="margin-top:-4px">⚠️ No subas esta boleta: sube el comprobante del pago.</p>
         <input type="file" id="comp" accept="image/*,application/pdf" hidden>
         <div class="fila"><button class="btn btn-oro" id="subir">📎 Subir comprobante</button></div>
         <p id="comp-estado" class="gris">${r.tc ? '<span class="ok">✔ Ya recibimos tu comprobante. Lo estamos verificando.</span> Si quieres, puedes subir otro.' : ''}</p>
