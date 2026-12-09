@@ -193,7 +193,7 @@ function arrancar() {
       <p style="margin-bottom:0"><button class="btn wa" id="s-avisar" style="display:none">📣 Avisar el resultado a los compradores</button></p>
     </div>
     <div class="tarjeta"><h2>📁 Boletas de sus clientes</h2>
-      <p class="peq" style="margin-top:0">Cada cliente queda con su carpeta (con su nombre) y adentro su boleta DEBE, el comprobante de pago que suba y, cuando confirme el pago, la boleta PAGÓ.</p>
+      <p class="peq" style="margin-top:0">Las boletas se reparten en dos subcarpetas, <b>Víctor</b> y <b>Pedro</b>, según quién vendió (lo de la página va a Víctor; a Pedro, sus ventas de la Rifa 3 y las registradas como «Vendida por Pedro»). Ahí cada cliente queda con su carpeta (con su nombre) y adentro su boleta DEBE, el comprobante de pago que suba y, cuando confirme el pago, la boleta PAGÓ.</p>
       <div id="carpeta-box"></div>
       <p style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn gris" id="zip">⬇ Descargar todas las boletas (ZIP)</button> <span class="peq" id="zip-info"></span></p>
     </div>
@@ -425,15 +425,23 @@ function avisarResultado() {
 // Windows no acepta carpetas que terminen en punto o espacio, ni ciertos caracteres o nombres reservados
 const limpiaNombre = (t) => { let n = String(t || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[.\s]+$/, '').replace(/^[.\s]+/, ''); if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) n += '_'; return n; };
 function boletasDeClientes() {
-  return filasDatos().filter((x) => x.k && x.d && x.d.nombre).map((x) => {
+  const sello = (ts) => { const f = new Date(ts); return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}_${String(f.getHours()).padStart(2, '0')}${String(f.getMinutes()).padStart(2, '0')}`; };
+  const armar = (x, vendedor) => {
     const carpeta = limpiaNombre(x.d.nombre) || ('Boleta ' + x.id);
     const base = `Boleta_${x.id}_${p3(par(x.n))}`;
     const pagada = x.est.e === 'pago';
     const arch = [{ nombre: base + '_DEBE.jpg', pagada: false }].concat(pagada ? [{ nombre: base + '_PAGO.jpg', pagada: true }] : []);
     // comprobante de pago que subió el cliente (uno por cada vez que lo suba)
-    if (x.d.tc) { const f = new Date(x.d.tc); const sello = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}_${String(f.getHours()).padStart(2, '0')}${String(f.getMinutes()).padStart(2, '0')}`; arch.push({ nombre: `Comprobante_${x.id}_${sello}`, comprobante: true }); }
-    return { x, carpeta, archivos: arch };
-  });
+    if (x.d.tc && x.k && !x.r3) arch.push({ nombre: `Comprobante_${x.id}_${sello(x.d.tc)}`, comprobante: true });
+    return { x, vendedor, carpeta, archivos: arch };
+  };
+  // ventas de la plataforma: a Pedro solo las registradas como «Vendida por Pedro»; lo demás (página, Víctor) a Víctor
+  const lista = filasDatos().filter((x) => x.k && x.d && x.d.nombre).map((x) => armar(x, x.est.v === 'pedro' ? 'Pedro' : 'Víctor'));
+  // ventas propias de la Rifa 3 (las de Pedro)
+  if (R3) for (const id of Object.keys(R3)) { const q = dePedro(id); if (!q || ESTADO[id] || !q.nombre) continue;
+    const x = { id, n: +id, k: q.k || '', r3: true, d: { nombre: q.nombre, celular: q.tel || '' }, est: { e: q.estado === 'VENDIDA' ? 'pago' : 'debe' } };
+    lista.push(armar(x, q.vendidaPor === 'Víctor' ? 'Víctor' : 'Pedro')); }
+  return lista;
 }
 // trae el comprobante guardado (imagen o PDF) y lo devuelve como archivo
 async function comprobanteDe(x) {
@@ -480,10 +488,13 @@ async function sincronizarCarpeta(manual) {
   ocupado = true; let nuevas = 0;
   try {
     const fallos = [];
+    const sinTilde = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    // algunos sistemas no aceptan tildes o ñ en carpetas: en ese caso se usa el nombre sin tildes
+    const sub = async (padre, nombre, otro) => { let d = await padre.getDirectoryHandle(nombre, { create: true }); if (d.isSameEntry && await d.isSameEntry(padre)) d = await padre.getDirectoryHandle(sinTilde(nombre) || otro, { create: true }); return d; };
+    const raices = {};
     for (const b of boletasDeClientes()) { try {
-      let dir = await CARPETA.getDirectoryHandle(b.carpeta, { create: true });
-      // algunos sistemas no aceptan tildes o ñ en carpetas: en ese caso se usa el nombre sin tildes
-      if (dir.isSameEntry && await dir.isSameEntry(CARPETA)) dir = await CARPETA.getDirectoryHandle(b.carpeta.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || ('Boleta ' + b.x.id), { create: true });
+      const raiz = raices[b.vendedor] || (raices[b.vendedor] = await sub(CARPETA, b.vendedor, b.vendedor));
+      const dir = await sub(raiz, b.carpeta, 'Boleta ' + b.x.id);
       for (const a of b.archivos) {
         if (a.comprobante) {
           if ((await existe(dir, a.nombre + '.jpg')) || (await existe(dir, a.nombre + '.png')) || (await existe(dir, a.nombre + '.pdf'))) continue;
@@ -496,7 +507,7 @@ async function sincronizarCarpeta(manual) {
         const fh = await dir.getFileHandle(a.nombre, { create: true }); const w = await fh.createWritable(); await w.write(blob); await w.close();
         nuevas++;
       }
-    } catch (e) { if (e && e.name === 'NotAllowedError') throw e; fallos.push(b.carpeta); console.warn('carpeta', b.carpeta, e); } }
+    } catch (e) { if (e && e.name === 'NotAllowedError') throw e; fallos.push(b.vendedor + ' / ' + b.carpeta); console.warn('carpeta', b.carpeta, e); } }
     GUARDADAS += nuevas;
     pintarCarpeta((nuevas ? `✔ ${nuevas} archivo(s) nuevo(s) guardado(s) ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}` : (manual ? '✔ La carpeta ya estaba al día.' : '')) + (fallos.length ? ` ⚠️ No se pudo crear la carpeta de: ${fallos.join(', ')}` : ''));
     if (nuevas) aviso(`📁 ${nuevas} archivo(s) guardado(s) en la carpeta.`);
@@ -510,8 +521,9 @@ async function descargarZip() {
   const lista = boletasDeClientes(); if (!lista.length) return aviso('Todavía no hay boletas de clientes.');
   const info = $('#zip-info'); const zip = new JSZip(); let i = 0;
   for (const b of lista) { for (const a of b.archivos) {
-    if (a.comprobante) { const c = await comprobanteDe(b.x); if (c) zip.folder(b.carpeta).file(a.nombre + '.' + c.ext, c.blob); continue; }
-    zip.folder(b.carpeta).file(a.nombre, await imagenBoleta(b.x, a.pagada)); } info.textContent = `Preparando… ${++i} de ${lista.length}`; }
+    const z = zip.folder(b.vendedor).folder(b.carpeta);
+    if (a.comprobante) { const c = await comprobanteDe(b.x); if (c) z.file(a.nombre + '.' + c.ext, c.blob); continue; }
+    z.file(a.nombre, await imagenBoleta(b.x, a.pagada)); } info.textContent = `Preparando… ${++i} de ${lista.length}`; }
   const blob = await zip.generateAsync({ type: 'blob' });
   const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = `Boletas_clientes_${new Date().toISOString().slice(0, 10)}.zip`; document.body.appendChild(el); el.click(); el.remove();
   info.textContent = `✔ ${lista.length} cliente(s) en el ZIP.`;
