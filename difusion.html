@@ -67,7 +67,8 @@ td select{padding:4px 6px}
     <button data-t="lista">2. Lista completa</button>
     <button data-t="saludar">3. Saludar</button>
     <button data-t="seguir">4. Seguimiento</button>
-    <button data-t="ajustes">5. Mensajes y respaldo</button>
+    <button data-t="recordar">5. Recordar</button>
+    <button data-t="ajustes">6. Mensajes y respaldo</button>
   </nav>
 </header>
 <main>
@@ -139,7 +140,7 @@ td select{padding:4px 6px}
 <section class="panel" id="p-saludar">
   <div class="card">
     <div class="fila" style="justify-content:space-between">
-      <div><div class="contador" id="s-hoy"></div><div class="sub">Recomendado: 30 a 50 por día, con pausas entre mensajes.</div></div>
+      <div><div class="contador" id="s-hoy"></div><div class="sub" id="s-cupo">Con pausas entre mensajes.</div></div>
       <div class="sub" id="s-pausa"></div>
     </div>
     <div id="s-alerta"></div>
@@ -160,7 +161,26 @@ td select{padding:4px 6px}
   <div class="card" id="g-lista"></div>
 </section>
 
-<!-- 5. AJUSTES -->
+<!-- 5. RECORDAR -->
+<section class="panel" id="p-recordar">
+  <div class="card">
+    <div class="contador" id="c-cupo"></div>
+    <div class="sub" id="c-cupo-sub"></div>
+    <div class="fila" style="margin-top:10px">
+      <span class="sub">Lo que dice WhatsApp (Ajustes → chats nuevos):</span>
+      <input type="number" id="c-usado" min="0" max="2000" style="width:80px"> <span class="sub">de</span> <input type="number" id="c-total" min="1" max="5000" style="width:80px">
+      <button class="btn peq" id="c-guardar">Actualizar</button>
+    </div>
+  </div>
+  <p class="ayuda">Aquí están las personas a las que ya les envió la invitación y todavía no han apoyado. WhatsApp <b>cuenta cada mensaje a quien no le ha respondido</b>; escribirle a quien ya le respondió <b>no gasta cupo</b>. Por eso, marque <b>No me ha respondido</b> en quienes nunca le contestaron y déjelos para el final. Si alguien le dice que no, toque <b>Dijo que no</b> y sale de la lista.</p>
+  <div class="card fila">
+    <select id="c-filtro"><option value="gratis">Me respondieron · no gasta cupo</option><option value="cupo">No me han respondido · gasta cupo</option><option value="todos">Todos</option><option value="no">Dijeron que no</option></select>
+    <input type="text" id="c-buscar" placeholder="Buscar…" style="flex:1;min-width:160px">
+  </div>
+  <div class="card" id="c-lista"></div>
+</section>
+
+<!-- 6. AJUSTES -->
 <section class="panel" id="p-ajustes">
   <div class="card">
     <h3 style="margin-top:0">Saludos (primer mensaje)</h3>
@@ -175,6 +195,12 @@ td select{padding:4px 6px}
     <div class="sub" style="margin-top:6px">Así le llega a la persona:</div><div class="msg" id="a-prev-tu"></div>
     <label class="sub">De usted</label><textarea id="a-seg-usted" rows="5"></textarea>
     <div class="sub" style="margin-top:6px">Así le llega a la persona:</div><div class="msg" id="a-prev-usted"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Recordatorio (pestaña 5)</h3>
+    <p class="ayuda"><b>{dias}</b> se cambia por «faltan 10 días», «es mañana» o «es hoy». <b>{enlace}#rifa</b> lleva directo al tablero de números.</p>
+    <label class="sub">Tuteando</label><textarea id="a-rec-tu" rows="5"></textarea>
+    <label class="sub">De usted</label><textarea id="a-rec-usted" rows="5"></textarea>
   </div>
   <div class="card fila">
     <label>Límite diario <input type="number" id="a-limite" min="5" max="200" style="width:80px"></label>
@@ -315,6 +341,9 @@ const CFG0 = {
        'Hola {nombre}, le escribe {yo}. Me acordé de usted y quise saludarle. ¿Cómo ha estado?'],
   segTu: '¡Qué bueno saber de ti! Te cuento en qué ando: con la Corporación Artística y Cultural Brilla y Canta organizamos el Festival de la Canción Brilla & Canta, que les da un escenario a niños y jóvenes cantantes de la región. Ahora tenemos una rifa de $3.000.000 en efectivo para seguir apoyándolos (boleta de $20.000, juega el 19 de diciembre con la Lotería de Boyacá). Aquí está nuestra historia y puedes escoger tu número: {enlace}\nSi puedes apoyarnos con una boleta o compartiéndolo, te lo agradezco mucho.',
   segUsted: '¡Qué bueno saber de usted! Le cuento en qué ando: con la Corporación Artística y Cultural Brilla y Canta organizamos el Festival de la Canción Brilla & Canta, que les da un escenario a niños y jóvenes cantantes de la región. Ahora tenemos una rifa de $3.000.000 en efectivo para seguir apoyándolos (boleta de $20.000, juega el 19 de diciembre con la Lotería de Boyacá). Aquí está nuestra historia y puede escoger su número: {enlace}\nSi puede apoyarnos con una boleta o compartiéndolo, se lo agradezco mucho.',
+  recTu: 'Hola {nombre}, ¿cómo vas? Paso a recordarte la rifa de Brilla & Canta: $3.000.000 en efectivo con una boleta de $20.000, y juega el 19 de diciembre ({dias}). Todavía hay números libres; puedes escoger el tuyo aquí: {enlace}#rifa\nY si esta vez no puedes, no hay problema: también nos ayudas mucho compartiéndolo. ¡Gracias!',
+  recUsted: 'Hola {nombre}, ¿cómo le va? Paso a recordarle la rifa de Brilla & Canta: $3.000.000 en efectivo con una boleta de $20.000, y juega el 19 de diciembre ({dias}). Todavía hay números libres; puede escoger el suyo aquí: {enlace}#rifa\nY si esta vez no puede, no hay problema: también nos ayuda mucho compartiéndolo. ¡Gracias!',
+  cupo: null, gastos: [],
   limite: 40, pausa: 25, abrir: /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'movil' : 'web', rot: 0, respaldo: 0
 };
 const CLAVE = 'difusionAvance_v1_' + (YO || 'yo');
@@ -351,7 +380,7 @@ let pestaña = 'revisar';
 $('#tabs').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; pestaña = b.dataset.t; window.scrollTo(0, 0);
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === 'p-' + pestaña));
-  ({ revisar: pintarRevisar, lista: pintarLista, saludar: pintarSaludar, seguir: pintarSeguir, ajustes: pintarAjustes })[pestaña]();
+  ({ revisar: pintarRevisar, lista: pintarLista, saludar: pintarSaludar, seguir: pintarSeguir, recordar: pintarRecordar, ajustes: pintarAjustes })[pestaña]();
 });
 
 // ---------- 1. Revisar ----------
@@ -457,7 +486,9 @@ $('#l-masivo-si').addEventListener('click', () => { const g = $('#l-masivo-grupo
 $('#l-masivo-pend').addEventListener('click', () => masivo((x) => { delete x.d; delete x.g; }, 'Volver a «Sin revisar»'));
 
 // ---------- Mensajes ----------
-function rellenar(t, nombre) { let s = t.replace(/\{yo\}/g, FIRMA).replace(/\{enlace\}/g, ENLACE).replace(/\{nombre\}/g, nombre || '');
+function diasSorteo() { const f = new Date((DATOS.fechaSorteo || '2026-12-19') + 'T00:00:00'); return Math.round((f - hoyIni()) / 86400000); }
+function textoDias() { const d = diasSorteo(); return d > 1 ? `faltan ${d} días` : d === 1 ? 'es mañana' : d === 0 ? 'es hoy' : 'ya se jugó'; }
+function rellenar(t, nombre) { let s = t.replace(/\{dias\}/g, textoDias()).replace(/\{yo\}/g, FIRMA).replace(/\{enlace\}/g, ENLACE).replace(/\{nombre\}/g, nombre || '');
   if (!nombre) s = s.replace(/\s+,/g, ',').replace(/,\s*\./g, '.').replace(/(Hola|Buenas|Qué más|Hola,)\s*,/gi, '$1,').replace(/¡(\w[^!]*?)\s+!/g, '¡$1!').replace(/\s{2,}/g, ' ').replace(/,\s*\?/g, '?').replace(/,!/g, '!').replace(/\s+([!?.,])/g, '$1');
   return s.trim(); }
 function saludoPara(c, i) { const lista = (usaUsted(c) ? CFG.usted : CFG.tu).filter((t) => t.trim()); return rellenar(lista[i % lista.length] || '', nombreDe(c)); }
@@ -479,6 +510,7 @@ function pintarUltimo() {
 function pintarSaludar() {
   const h = hoyIni(); const hoy = Object.values(E).filter((x) => x.s1 >= h && x.v1 !== '(por el celular)' && !x.sinwa).length;
   $('#s-hoy').textContent = `Hoy: ${hoy} de ${CFG.limite} saludos`;
+  $('#s-cupo').innerHTML = textoCupo(true);
   $('#s-alerta').innerHTML = hoy >= CFG.limite ? '<div class="alerta">Ya llegó al límite de hoy. Mejor siga mañana: así WhatsApp lo ve como conversación normal.</div>' : '';
   const qs = consulta(($('#s-buscar') || {}).value || '');
   const pend = CONTACTOS.filter((c) => E[c.id] && E[c.id].d === 'si' && !E[c.id].s1 && (!qs || c.b.includes(qs))).sort((a, b) => (ORDEN[E[a.id].g] - ORDEN[E[b.id].g]) || (b.e - a.e));
@@ -523,10 +555,65 @@ $('#g-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[
   if (b.dataset.acc === 'nocompro') delete x.c;
   guardar(); pintarSeguir(); });
 
-// ---------- 5. Ajustes ----------
+// ---------- Cupo mensual de chats nuevos de WhatsApp ----------
+const mesDe = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + (d.getMonth() + 1); };
+function cupoEstimado() { const c = CFG.cupo; if (!c || mesDe(c.t) !== mesDe(Date.now())) return null;
+  const saludos = Object.values(E).filter((x) => x.s1 > c.t && x.v1 !== '(por el celular)' && !x.sinwa).length;
+  const otros = (CFG.gastos || []).filter((t) => t > c.t).length;
+  const usado = c.u + saludos + otros; return { usado, total: c.tot, quedan: Math.max(c.tot - usado, 0) }; }
+function textoCupo(corto) { const k = cupoEstimado();
+  if (!k) return corto ? 'WhatsApp permite un número limitado de chats nuevos al mes: anote lo que le dice WhatsApp en la pestaña 5. Recordar.' : 'Anote abajo cuántos chats nuevos le marca WhatsApp este mes.';
+  const d = Math.max(diasSorteo(), 1), dia = Math.floor(k.quedan / d);
+  return `Cupo de WhatsApp: <b>≈ ${k.usado} de ${k.total}</b> · quedan <b>${k.quedan}</b>` + (diasSorteo() > 0 ? ` · unos <b>${dia} por día</b> hasta el sorteo` : ''); }
+function gasto() { CFG.gastos = (CFG.gastos || []).filter((t) => t > Date.now() - 40 * 86400000); CFG.gastos.push(Date.now()); }
+
+// ---------- 5. Recordar ----------
+function pintarRecordar() {
+  const k = cupoEstimado();
+  $('#c-cupo').innerHTML = k ? textoCupo() : 'Cupo de chats nuevos: sin anotar';
+  $('#c-cupo-sub').textContent = k ? `Es un cálculo: suma a lo que anotó (${CFG.cupo.u}) los saludos y recordatorios que gastan cupo enviados desde aquí. Compárelo de vez en cuando con lo que dice WhatsApp y actualícelo.` : 'En WhatsApp: Ajustes → (aviso de límite) → «Nuevos chats iniciados». Escriba esos dos números y toque Actualizar.';
+  if (k) { $('#c-usado').value = k.usado; $('#c-total').value = k.total; } else if (!$('#c-total').value) $('#c-total').value = 300;
+  const f = $('#c-filtro').value, q = consulta($('#c-buscar').value), ahora = Date.now();
+  const lista = CONTACTOS.filter((c) => { const x = E[c.id]; if (!x || !x.s2 || x.c || x.sinwa) return false; if (q && !c.b.includes(q)) return false;
+    if (f === 'no') return !!x.ni; if (x.ni) return false;
+    return f === 'gratis' ? !x.nr : f === 'cupo' ? !!x.nr : true; })
+    .sort((a, b) => { const A = E[a.id], B = E[b.id]; const ra = (A.rt || 0) > ahora - 2 * 86400000, rb = (B.rt || 0) > ahora - 2 * 86400000;
+      return (ra - rb) || ((A.rc || 0) - (B.rc || 0)) || (A.s2 - B.s2); });
+  if (!lista.length) { $('#c-lista').innerHTML = '<p style="margin:0">Nadie en esta lista.</p>'; return; }
+  $('#c-lista').innerHTML = `<p class="sub" style="margin-top:0">${lista.length} personas. Primero salen las que no ha recordado.</p>` + lista.slice(0, 200).map((c) => { const x = E[c.id];
+    const reciente = (x.rt || 0) > ahora - 2 * 86400000;
+    const msg = rellenar(usaUsted(c) ? CFG.recUsted : CFG.recTu, nombreDe(c));
+    return `<div class="item" data-id="${esc(c.id)}"><div class="fila" style="justify-content:space-between"><div><b>${esc(c.f)}</b>
+      ${x.ni ? '<span class="pill p-no">Dijo que no</span>' : x.nr ? '<span class="pill p-oro">Gasta 1 del cupo</span>' : '<span class="pill p-si">No gasta cupo</span>'}
+      <div class="sub">Invitación ${hace(x.s2)}${x.rc ? ` · recordado ${x.rc} ${x.rc === 1 ? 'vez' : 'veces'} (último ${hace(x.rt)})` : ' · sin recordar'}</div></div>
+      <div class="fila">${x.ni ? '<button class="btn peq" data-acc="sini">Deshacer</button>' : `
+        <button class="btn peq" data-acc="nr">${x.nr ? 'Sí me respondió' : 'No me ha respondido'}</button>
+        <button class="btn peq rojo" data-acc="ni">Dijo que no</button>
+        <button class="btn peq" data-acc="chat">Abrir chat</button>
+        <button class="btn peq" data-acc="vender">Apartó → registrar</button>
+        <button class="btn peq" data-acc="compro">Compró o apoyó ✓</button>
+        <button class="btn verde" data-acc="recordar">Recordar ↗${x.nr ? ' (gasta 1)' : ''}</button>`}</div></div>
+      ${x.ni ? '' : `${reciente ? '<div class="alerta">Ya le recordó hace poco. Mejor espere un par de días.</div>' : ''}<div class="msg">${esc(msg)}</div>`}</div>`; }).join('');
+}
+$('#c-filtro').addEventListener('change', pintarRecordar); $('#c-buscar').addEventListener('input', pintarRecordar);
+$('#c-guardar').addEventListener('click', () => { const u = +$('#c-usado').value, t = +$('#c-total').value;
+  if (!(u >= 0) || !(t > 0)) { alert('Escriba los dos números que le muestra WhatsApp, por ejemplo 161 de 300.'); return; }
+  CFG.cupo = { u, tot: t, t: Date.now() }; guardar(); pintarRecordar(); });
+$('#c-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[data-acc]'); if (!b) return; const it = b.closest('.item'); const c = porId[it.dataset.id], x = est(c), a = b.dataset.acc;
+  if (a === 'chat') { abrirWA(c.id, ''); return; }
+  if (a === 'nr') { if (x.nr) delete x.nr; else x.nr = Date.now(); }
+  if (a === 'ni') x.ni = Date.now();
+  if (a === 'sini') delete x.ni;
+  if (a === 'compro') x.c = Date.now();
+  if (a === 'vender') { try { localStorage.setItem('rifaVentaPendiente', JSON.stringify({ nombre: c.f.split(' / ')[0].split('_')[0].trim(), cel: c.id.startsWith('57') ? c.id.slice(2) : '+' + c.id })); } catch (e) {} x.c = Date.now(); guardar(); window.open('admin.html#vender', 'panel'); pintarRecordar(); return; }
+  if (a === 'recordar') { if (x.nr && !confirm(`${c.f} no le ha respondido: este recordatorio gasta 1 de su cupo de WhatsApp. ¿Enviarlo?`)) return;
+    abrirWA(c.id, it.querySelector('.msg').textContent); x.rc = (x.rc || 0) + 1; x.rt = Date.now(); if (x.nr) gasto(); }
+  guardar(); pintarRecordar(); });
+
+// ---------- 6. Ajustes ----------
 document.getElementById('a-enlace').textContent = ENLACE;
 function previas() { const v = (id) => (document.getElementById(id) || {}).value || ''; $('#a-prev-tu').textContent = rellenar(v('a-seg-tu'), 'Ana'); $('#a-prev-usted').textContent = rellenar(v('a-seg-usted'), 'Ana'); }
-function pintarAjustes() { setTimeout(previas, 0); $('#a-tu').value = CFG.tu.join('\n'); $('#a-usted').value = CFG.usted.join('\n'); $('#a-seg-tu').value = CFG.segTu; $('#a-seg-usted').value = CFG.segUsted;
+function pintarAjustes() { setTimeout(previas, 0); $('#a-tu').value = CFG.tu.join('\n'); $('#a-usted').value = CFG.usted.join('\n'); $('#a-seg-tu').value = CFG.segTu; $('#a-seg-usted').value = CFG.segUsted; $('#a-rec-tu').value = CFG.recTu; $('#a-rec-usted').value = CFG.recUsted;
   $('#a-limite').value = CFG.limite; $('#a-pausa').value = CFG.pausa; $('#a-abrir').value = CFG.abrir;
   $('#a-ultimo').textContent = CFG.respaldo ? `Último respaldo: ${new Date(CFG.respaldo).toLocaleString('es-CO')}. Descárguelo cada cierto tiempo: si borra los datos del navegador, con el respaldo recupera todo.` : 'Aún no ha descargado ningún respaldo. Hágalo de vez en cuando: si se borran los datos del navegador, con el respaldo recupera todo.'; }
 $('#p-ajustes').addEventListener('input', (ev) => { if (/a-seg-/.test(ev.target.id)) previas(); });
@@ -534,6 +621,7 @@ $('#p-ajustes').addEventListener('change', (ev) => { const t = ev.target;
   if (t.id === 'a-tu') CFG.tu = t.value.split('\n').filter((s) => s.trim());
   if (t.id === 'a-usted') CFG.usted = t.value.split('\n').filter((s) => s.trim());
   if (t.id === 'a-seg-tu') CFG.segTu = t.value; if (t.id === 'a-seg-usted') CFG.segUsted = t.value;
+  if (t.id === 'a-rec-tu') CFG.recTu = t.value; if (t.id === 'a-rec-usted') CFG.recUsted = t.value;
   if (t.id === 'a-limite') CFG.limite = Math.max(5, +t.value || 40); if (t.id === 'a-pausa') CFG.pausa = Math.max(0, +t.value || 0);
   if (t.id === 'a-abrir') CFG.abrir = t.value; guardar(); });
 function bajar(nombre, contenido, tipo) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: tipo })); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); }
@@ -543,8 +631,8 @@ $('#a-cargar').addEventListener('change', async (ev) => { const f = ev.target.fi
   try { const s = JSON.parse(await f.text()); if (!s.e) throw 0; if (!confirm('Esto reemplaza el avance actual por el del respaldo. ¿Seguro?')) return; E = s.e; CFG = { ...CFG0, ...(s.c || {}) }; guardar(); alert('Respaldo cargado.'); pintarAjustes(); }
   catch (e) { alert('Ese archivo no es un respaldo válido.'); } ev.target.value = ''; });
 $('#a-excel').addEventListener('click', () => { const f = (ts) => ts ? new Date(ts).toLocaleString('es-CO') : '';
-  const filas = [['Nombre', 'Celular', 'Etiquetas', 'Decisión', 'Grupo', 'Nombre para saludar', 'Saludado', 'Invitación enviada', 'Apoyó']];
-  CONTACTOS.forEach((c) => { const x = E[c.id] || {}; filas.push([c.f, numBonito(c), c.t.join(' / '), { si: 'Sí', no: 'No', pend: 'Sin revisar', inv: 'Número incompleto' }[decision(c)], NGRUPO[x.g] || '', nombreDe(c), f(x.s1), f(x.s2), x.c ? 'Sí' : '']); });
+  const filas = [['Nombre', 'Celular', 'Etiquetas', 'Decisión', 'Grupo', 'Nombre para saludar', 'Saludado', 'Invitación enviada', 'Recordatorios', 'No le ha respondido', 'Dijo que no', 'Apoyó']];
+  CONTACTOS.forEach((c) => { const x = E[c.id] || {}; filas.push([c.f, numBonito(c), c.t.join(' / '), { si: 'Sí', no: 'No', pend: 'Sin revisar', inv: 'Número incompleto' }[decision(c)], NGRUPO[x.g] || '', nombreDe(c), f(x.s1), f(x.s2), x.rc || '', x.nr ? 'Sí' : '', x.ni ? 'Sí' : '', x.c ? 'Sí' : '']); });
   bajar(`saludos_whatsapp_${fecha()}.csv`, '﻿' + filas.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n'), 'text/csv'); });
 $('#a-borrar').addEventListener('click', () => { if (!confirm('Se borran todas las decisiones y registros de saludos de este navegador. ¿Seguro?')) return; if (!confirm('Última confirmación: ¿borrar todo?')) return; E = {}; CFG = { ...CFG0 }; guardar(); armarCola(); pintarRevisar(); });
 

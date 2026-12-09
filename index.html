@@ -193,6 +193,10 @@ h2{font-size:clamp(1.7rem,4.5vw,2.5rem)}
 .montos button.activo{border-color:var(--azul);background:#eef3ff;color:var(--azul)}
 .llave{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .llave code{font-size:1.15rem;font-weight:800;color:var(--azul);font-family:inherit}
+.pagar{background:#fff;border:2px solid var(--azul);border-radius:18px;padding:18px;margin:0 0 24px;scroll-margin-top:80px}
+.pagar h3{margin:0 0 8px}
+.pagar ol{margin:0 0 12px;padding-left:22px}.pagar li{margin:4px 0}
+.pagar .llave{margin:6px 0 10px}
 
 /* redes y pie */
 .btn-red{display:inline-block;padding:10px 18px;border-radius:999px;font-weight:800;text-decoration:none;color:#fff;background:#1877f2}
@@ -349,6 +353,18 @@ footer b{color:#dfe6ff}
     <div class="paso"><b>1</b><h3>Elige y aparta</h3>Toca un número libre y escribe tu nombre y celular. Queda apartado a tu nombre.</div>
     <div class="paso"><b>2</b><h3>Paga</h3>Transfiere $20.000 por Bre-B y sube la foto del comprobante.</div>
     <div class="paso"><b>3</b><h3>Descarga tu boleta</h3>Cuando confirmemos el pago, tu boleta digital cambia a <strong style="color:#149646">PAGÓ</strong> y ya juegas.</div>
+  </div>
+  <div class="pagar" id="pagar">
+    <h3>💳 Cómo pagar tu boleta</h3>
+    <ol>
+      <li><b>Aparta tu número</b> en el tablero de abajo (tu nombre y celular).</li>
+      <li>Abre la app de tu banco o Nequi, elige <b>Bre-B</b> («enviar con llave»), pega esta llave y envía <b>$20.000</b>:</li>
+    </ol>
+    <div class="llave">
+      <div><div style="font-size:.85rem;color:var(--gris);font-weight:700">Llave Bre-B</div><code id="llave2"></code><div style="font-size:.82rem;color:var(--gris)">A nombre de <span id="titular2"></span></div></div>
+      <button class="btn btn-azul" id="copiar2" style="padding:10px 18px">Copiar</button>
+    </div>
+    <ol start="3"><li>Toma un <b>pantallazo de la transferencia</b> y súbelo en el enlace de tu boleta (lo recibes al apartar), o envíalo por <a id="wa-pago" target="_blank" rel="noopener">WhatsApp</a>.</li></ol>
   </div>
   <div id="mis-boletas"></div>
 
@@ -551,6 +567,12 @@ $('#form-apartar').addEventListener('submit', async (ev) => {
 let monto = 50000;
 $('#llave').textContent = DATOS.llaveDonaciones;
 $('#titular').textContent = DATOS.titularLlave;
+$('#llave2').textContent = DATOS.llaveDonaciones;
+$('#titular2').textContent = DATOS.titularLlave;
+$('#copiar2').addEventListener('click', async (e) => {
+  try { await navigator.clipboard.writeText(DATOS.llaveDonaciones); e.target.textContent = '¡Copiada!'; } catch (_) { e.target.textContent = 'Cópiala a mano'; }
+  setTimeout(() => (e.target.textContent = 'Copiar'), 2000);
+});
 $('#montos').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('#montos button').forEach((x) => x.classList.remove('activo')); b.classList.add('activo');
@@ -559,6 +581,7 @@ $('#montos').addEventListener('click', (e) => {
 function actualizaDonar() { $('#donar-wa').href = wa(monto ? `Hola, acabo de donar ${pesos(monto)} a Brilla & Canta.` : 'Hola, acabo de hacer una donación a Brilla & Canta.'); }
 actualizaDonar();
 $('#wa-dudas').href = wa('Hola, tengo una pregunta sobre la Gran Rifa de Brilla & Canta.');
+$('#wa-pago').href = wa('Hola, ya pagué mi boleta de la Gran Rifa de Brilla & Canta. Te envío el pantallazo de la transferencia.');
 $('#copiar').addEventListener('click', async (e) => {
   try { await navigator.clipboard.writeText(DATOS.llaveDonaciones); e.target.textContent = '¡Copiada!'; } catch (_) { e.target.textContent = 'Cópiala a mano'; }
   setTimeout(() => (e.target.textContent = 'Copiar'), 2000);
