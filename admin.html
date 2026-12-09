@@ -227,9 +227,9 @@ function filasDatos() {
 // Para la Difusión (misma página, mismo navegador): qué celulares ya apartaron o pagaron
 function guardarApartados(todas) {
   if (!RES_L || !EST_L) return;
-  const m = {}; const pon = (cel, b, e) => { const t = telWa(cel); if (t.length < 10) return; (m[t] = m[t] || []).push({ b, e }); };
-  todas.forEach((x) => { if (x.d.celular) pon(x.d.celular, x.id, x.est.e === 'pago' ? 'pago' : 'debe'); });
-  if (R3) Object.keys(R3).forEach((id) => { const p = dePedro(id); if (p && p.tel && !ESTADO[id]) pon(p.tel, id, p.estado === 'VENDIDA' ? 'pago' : 'debe'); });
+  const m = {}; const pon = (cel, b, e, v) => { const t = telWa(cel); if (t.length < 10) return; (m[t] = m[t] || []).push({ b, e, v }); };
+  todas.forEach((x) => { if (x.d.celular) pon(x.d.celular, x.id, x.est.e === 'pago' ? 'pago' : 'debe', x.est.v === 'pedro' ? 'Pedro' : 'Víctor'); });
+  if (R3) Object.keys(R3).forEach((id) => { const p = dePedro(id); if (p && p.tel && !ESTADO[id]) pon(p.tel, id, p.estado === 'VENDIDA' ? 'pago' : 'debe', p.vendidaPor === 'Víctor' ? 'Víctor' : 'Pedro'); });
   try { localStorage.setItem('rifaApartados', JSON.stringify({ t: Date.now(), m })); } catch (e) {}
 }
 function pintar() {

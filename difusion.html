@@ -153,10 +153,10 @@ td select{padding:4px 6px}
 
 <!-- 4. SEGUIMIENTO -->
 <section class="panel" id="p-seguir">
-  <p class="ayuda">Cuando alguien le responda, toque <b>Enviar invitación</b>. Quien aparte o compre una boleta (en la página o en el panel) pasa <b>solo</b> a «Apartaron o compraron»: la Difusión lo reconoce por el celular cada vez que usted abre el panel en este navegador. Si la persona le pidió la boleta por chat, toque <b>Registrar venta en el panel</b>. Si apoyó de otra forma (donación, la compró a Pedro con otro número), toque <b>Apoyó ✓</b>.</p>
+  <p class="ayuda">Cuando alguien le responda, toque <b>Enviar invitación</b>. Quien aparte o compre una boleta (en la página o en el panel) pasa <b>solo</b> a «Me apoyaron» (o a «Compraron a Pedro», si la venta fue de él): la Difusión lo reconoce por el celular cada vez que usted abre el panel en este navegador. Si la persona le pidió la boleta por chat, toque <b>Registrar venta en el panel</b>. Si apoyó de otra forma (donación, la compró a Pedro con otro número), toque <b>Apoyó ✓</b>.</p>
   <p class="sub" id="g-apart"></p>
   <div class="card fila">
-    <select id="g-filtro"><option value="esperando">Esperando respuesta</option><option value="enlace">Invitación enviada</option><option value="compro">Apartaron o compraron</option><option value="todos">Todos</option><option value="sinwa">Números sin WhatsApp</option></select>
+    <select id="g-filtro"><option value="esperando">Esperando respuesta</option><option value="enlace">Invitación enviada</option><option value="compro">Me apoyaron (mi gestión)</option><option value="pedro">Compraron a Pedro</option><option value="todos">Todos</option><option value="sinwa">Números sin WhatsApp</option></select>
     <input type="text" id="g-buscar" placeholder="Buscar…" style="flex:1;min-width:160px">
   </div>
   <div class="card" id="g-lista"></div>
@@ -368,7 +368,9 @@ function leerApartados() { try { const o = JSON.parse(localStorage.getItem('rifa
 leerApartados();
 const apartado = (c) => APARTADOS[c.id];
 const apoyo = (c) => !!((E[c.id] && E[c.id].c) || apartado(c));
-const pillApoyo = (c) => { const a = apartado(c); return a ? a.map((x) => `<span class="pill ${x.e === 'pago' ? 'p-si' : 'p-oro'}">🎟️ ${x.b} · ${x.e === 'pago' ? 'pagó' : 'debe'}</span>`).join(' ') : '<span class="pill p-oro">Apoyó ✓</span>'; };
+// ¿el apoyo fue gestión de Víctor (yo) o una venta de Pedro?
+const deQuien = (c) => { if (E[c.id] && E[c.id].c) return 'yo'; const a = apartado(c); if (!a) return ''; return a.some((x) => x.v !== 'Pedro') ? 'yo' : 'Pedro'; };
+const pillApoyo = (c) => { const a = apartado(c); return a ? a.map((x) => `<span class="pill ${x.e === 'pago' ? 'p-si' : 'p-oro'}">🎟️ ${x.b} · ${x.e === 'pago' ? 'pagó' : 'debe'}${x.v === 'Pedro' ? ' · vendió Pedro' : ''}</span>`).join(' ') : '<span class="pill p-oro">Apoyó ✓</span>'; };
 const limpio = (c) => { const x = E[c.id]; if (x && !Object.keys(x).length) delete E[c.id]; };
 const nombreDe = (c) => (E[c.id] && E[c.id].n !== undefined ? E[c.id].n : c.m);
 const usaUsted = (c) => (E[c.id] && E[c.id].u !== undefined ? E[c.id].u : !!c.u);
@@ -379,9 +381,9 @@ const numBonito = (c) => c.v ? '+' + c.id.slice(0, 2) + ' ' + c.id.slice(2) : c.
 function pintarStats() {
   let si = 0, no = 0, sal = 0, resp = 0, enl = 0, comp = 0, hoy = 0; const h = hoyIni();
   for (const id in E) { const x = E[id]; if (x.d === 'si') si++; if (x.d === 'no') no++; if (x.s1 && !x.sinwa) { sal++; if (x.s1 >= h && x.v1 !== '(por el celular)') hoy++; } if (x.r) resp++; if (x.s2) enl++; }
-  comp = CONTACTOS.filter(apoyo).length;
+  let compPedro = 0; CONTACTOS.forEach((c) => { const q = deQuien(c); if (q === 'yo') comp++; else if (q === 'Pedro') compPedro++; });
   const val = CONTACTOS.filter((c) => c.v).length;
-  $('#stats').innerHTML = `<span>Contactos <b>${val}</b></span><span>Sin revisar <b>${val - si - no}</b></span><span class="p-si">Sí <b>${si}</b></span><span class="p-no">No <b>${no}</b></span><span>Saludados <b>${sal}</b> (hoy ${hoy})</span><span>Respondieron <b>${resp}</b></span><span>Invitación enviada <b>${enl}</b></span><span class="p-oro">Apoyaron <b>${comp}</b></span>`;
+  $('#stats').innerHTML = `<span>Contactos <b>${val}</b></span><span>Sin revisar <b>${val - si - no}</b></span><span class="p-si">Sí <b>${si}</b></span><span class="p-no">No <b>${no}</b></span><span>Saludados <b>${sal}</b> (hoy ${hoy})</span><span>Respondieron <b>${resp}</b></span><span>Invitación enviada <b>${enl}</b></span><span class="p-oro">Me apoyaron <b>${comp}</b></span><span>Compraron a Pedro <b>${compPedro}</b></span><span>Total apoyos <b>${comp + compPedro}</b></span>`;
 }
 
 // ---------- Pestañas ----------
@@ -546,7 +548,8 @@ function hace(ts) { const d = Math.floor((Date.now() - ts) / 86400000); return d
 function pintarSeguir() { const f = $('#g-filtro').value, q = consulta($('#g-buscar').value);
   $('#g-apart').textContent = APART_T ? `Boletas del panel actualizadas: ${new Date(APART_T).toLocaleString('es-CO')}.` : 'Abra el panel de la rifa en este navegador para que la Difusión reconozca quién ya apartó.';
   const lista = CONTACTOS.filter((c) => { const x = E[c.id] || {}; if (q && !c.b.includes(q)) return false;
-    if (f === 'compro') return apoyo(c);
+    if (f === 'compro') return deQuien(c) === 'yo';
+    if (f === 'pedro') return deQuien(c) === 'Pedro';
     if (f === 'todos') return !!x.s1 || apoyo(c);
     if (!x.s1) return false;
     if (x.sinwa) return f === 'sinwa'; if (f === 'sinwa') return false;
@@ -657,7 +660,7 @@ $('#a-cargar').addEventListener('change', async (ev) => { const f = ev.target.fi
   catch (e) { alert('Ese archivo no es un respaldo válido.'); } ev.target.value = ''; });
 $('#a-excel').addEventListener('click', () => { const f = (ts) => ts ? new Date(ts).toLocaleString('es-CO') : '';
   const filas = [['Nombre', 'Celular', 'Etiquetas', 'Decisión', 'Grupo', 'Nombre para saludar', 'Saludado', 'Invitación enviada', 'Recordatorios', 'No le ha respondido', 'Dijo que no', 'Apoyó']];
-  CONTACTOS.forEach((c) => { const x = E[c.id] || {}; filas.push([c.f, numBonito(c), c.t.join(' / '), { si: 'Sí', no: 'No', pend: 'Sin revisar', inv: 'Número incompleto' }[decision(c)], NGRUPO[x.g] || '', nombreDe(c), f(x.s1), f(x.s2), x.rc || '', x.nr ? 'Sí' : '', x.ni ? 'Sí' : '', apoyo(c) ? 'Sí' : '']); });
+  CONTACTOS.forEach((c) => { const x = E[c.id] || {}; filas.push([c.f, numBonito(c), c.t.join(' / '), { si: 'Sí', no: 'No', pend: 'Sin revisar', inv: 'Número incompleto' }[decision(c)], NGRUPO[x.g] || '', nombreDe(c), f(x.s1), f(x.s2), x.rc || '', x.nr ? 'Sí' : '', x.ni ? 'Sí' : '', { yo: 'Sí (Víctor)', Pedro: 'Sí (Pedro)' }[deQuien(c)] || '']); });
   bajar(`saludos_whatsapp_${fecha()}.csv`, '﻿' + filas.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n'), 'text/csv'); });
 $('#a-borrar').addEventListener('click', () => { if (!confirm('Se borran todas las decisiones y registros de saludos de este navegador. ¿Seguro?')) return; if (!confirm('Última confirmación: ¿borrar todo?')) return; E = {}; CFG = { ...CFG0 }; guardar(); armarCola(); pintarRevisar(); });
 
