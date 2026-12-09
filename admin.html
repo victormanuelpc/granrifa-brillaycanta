@@ -224,9 +224,18 @@ function filasDatos() {
   }
   return out.sort((a, b) => (b.d.tc || b.d.t || 0) - (a.d.tc || a.d.t || 0));
 }
+// Para la Difusión (misma página, mismo navegador): qué celulares ya apartaron o pagaron
+function guardarApartados(todas) {
+  if (!RES_L || !EST_L) return;
+  const m = {}; const pon = (cel, b, e) => { const t = telWa(cel); if (t.length < 10) return; (m[t] = m[t] || []).push({ b, e }); };
+  todas.forEach((x) => { if (x.d.celular) pon(x.d.celular, x.id, x.est.e === 'pago' ? 'pago' : 'debe'); });
+  if (R3) Object.keys(R3).forEach((id) => { const p = dePedro(id); if (p && p.tel && !ESTADO[id]) pon(p.tel, id, p.estado === 'VENDIDA' ? 'pago' : 'debe'); });
+  try { localStorage.setItem('rifaApartados', JSON.stringify({ t: Date.now(), m })); } catch (e) {}
+}
 function pintar() {
   if (!$('#filas')) return;
   const todas = filasDatos();
+  guardarApartados(todas);
   const pagas = todas.filter((x) => x.est.e === 'pago'), deben = todas.filter((x) => x.est.e === 'debe'), revisar = deben.filter((x) => x.d.tc);
   const pedro = R3 ? Object.keys(R3).filter((id) => dePedro(id) && !ESTADO[id]).length : 0;
   $('#conflictos').style.display = CONFLICTOS.length ? 'block' : 'none';

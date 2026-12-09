@@ -153,9 +153,10 @@ td select{padding:4px 6px}
 
 <!-- 4. SEGUIMIENTO -->
 <section class="panel" id="p-seguir">
-  <p class="ayuda">Cuando alguien le responda, toque <b>Enviar invitación</b>: se abre su chat con el mensaje de la Corporación y el enlace de la página. Si aparta una boleta, toque <b>Apartó → registrar en el panel</b> y sus datos quedan listos en «Registrar una venta».</p>
+  <p class="ayuda">Cuando alguien le responda, toque <b>Enviar invitación</b>. Quien aparte o compre una boleta (en la página o en el panel) pasa <b>solo</b> a «Apartaron o compraron»: la Difusión lo reconoce por el celular cada vez que usted abre el panel en este navegador. Si la persona le pidió la boleta por chat, toque <b>Registrar venta en el panel</b>. Si apoyó de otra forma (donación, la compró a Pedro con otro número), toque <b>Apoyó ✓</b>.</p>
+  <p class="sub" id="g-apart"></p>
   <div class="card fila">
-    <select id="g-filtro"><option value="esperando">Esperando respuesta</option><option value="enlace">Invitación enviada</option><option value="compro">Compraron / apoyaron</option><option value="sinwa">Números sin WhatsApp</option></select>
+    <select id="g-filtro"><option value="esperando">Esperando respuesta</option><option value="enlace">Invitación enviada</option><option value="compro">Apartaron o compraron</option><option value="todos">Todos</option><option value="sinwa">Números sin WhatsApp</option></select>
     <input type="text" id="g-buscar" placeholder="Buscar…" style="flex:1;min-width:160px">
   </div>
   <div class="card" id="g-lista"></div>
@@ -172,7 +173,7 @@ td select{padding:4px 6px}
       <button class="btn peq" id="c-guardar">Actualizar</button>
     </div>
   </div>
-  <p class="ayuda">Aquí están las personas a las que ya les envió la invitación y todavía no han apoyado. WhatsApp <b>cuenta cada mensaje a quien no le ha respondido</b>; escribirle a quien ya le respondió <b>no gasta cupo</b>. Por eso, marque <b>No me ha respondido</b> en quienes nunca le contestaron y déjelos para el final. Si alguien le dice que no, toque <b>Dijo que no</b> y sale de la lista.</p>
+  <p class="ayuda">Aquí están las personas a las que ya les envió la invitación y todavía no han apartado ni comprado (quien aparta sale solo de esta lista). WhatsApp <b>cuenta cada mensaje a quien no le ha respondido</b>; escribirle a quien ya le respondió <b>no gasta cupo</b>. Por eso, marque <b>No me ha respondido</b> en quienes nunca le contestaron y déjelos para el final. Si alguien le dice que no, toque <b>Dijo que no</b> y sale de la lista.</p>
   <div class="card fila">
     <select id="c-filtro"><option value="gratis">Me respondieron · no gasta cupo</option><option value="cupo">No me han respondido · gasta cupo</option><option value="todos">Todos</option><option value="no">Dijeron que no</option></select>
     <input type="text" id="c-buscar" placeholder="Buscar…" style="flex:1;min-width:160px">
@@ -361,6 +362,13 @@ const consulta = (v) => { const t = String(v || '').trim(); return /^[\d\s+()-]{
 const sinAcento = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 CONTACTOS.forEach((c) => { c.b = sinAcento(c.f + ' ' + c.t.join(' ') + ' ' + c.o + ' ' + c.id); });
 const est = (c) => E[c.id] || (E[c.id] = {});
+// Boletas apartadas o pagadas: las anota el panel de la rifa en este mismo navegador
+let APARTADOS = {}, APART_T = 0;
+function leerApartados() { try { const o = JSON.parse(localStorage.getItem('rifaApartados') || '{}'); APARTADOS = o.m || {}; APART_T = o.t || 0; } catch (e) {} }
+leerApartados();
+const apartado = (c) => APARTADOS[c.id];
+const apoyo = (c) => !!((E[c.id] && E[c.id].c) || apartado(c));
+const pillApoyo = (c) => { const a = apartado(c); return a ? a.map((x) => `<span class="pill ${x.e === 'pago' ? 'p-si' : 'p-oro'}">🎟️ ${x.b} · ${x.e === 'pago' ? 'pagó' : 'debe'}</span>`).join(' ') : '<span class="pill p-oro">Apoyó ✓</span>'; };
 const limpio = (c) => { const x = E[c.id]; if (x && !Object.keys(x).length) delete E[c.id]; };
 const nombreDe = (c) => (E[c.id] && E[c.id].n !== undefined ? E[c.id].n : c.m);
 const usaUsted = (c) => (E[c.id] && E[c.id].u !== undefined ? E[c.id].u : !!c.u);
@@ -370,7 +378,8 @@ const numBonito = (c) => c.v ? '+' + c.id.slice(0, 2) + ' ' + c.id.slice(2) : c.
 
 function pintarStats() {
   let si = 0, no = 0, sal = 0, resp = 0, enl = 0, comp = 0, hoy = 0; const h = hoyIni();
-  for (const id in E) { const x = E[id]; if (x.d === 'si') si++; if (x.d === 'no') no++; if (x.s1 && !x.sinwa) { sal++; if (x.s1 >= h && x.v1 !== '(por el celular)') hoy++; } if (x.r) resp++; if (x.s2) enl++; if (x.c) comp++; }
+  for (const id in E) { const x = E[id]; if (x.d === 'si') si++; if (x.d === 'no') no++; if (x.s1 && !x.sinwa) { sal++; if (x.s1 >= h && x.v1 !== '(por el celular)') hoy++; } if (x.r) resp++; if (x.s2) enl++; }
+  comp = CONTACTOS.filter(apoyo).length;
   const val = CONTACTOS.filter((c) => c.v).length;
   $('#stats').innerHTML = `<span>Contactos <b>${val}</b></span><span>Sin revisar <b>${val - si - no}</b></span><span class="p-si">Sí <b>${si}</b></span><span class="p-no">No <b>${no}</b></span><span>Saludados <b>${sal}</b> (hoy ${hoy})</span><span>Respondieron <b>${resp}</b></span><span>Invitación enviada <b>${enl}</b></span><span class="p-oro">Apoyaron <b>${comp}</b></span>`;
 }
@@ -437,7 +446,7 @@ function filtrar() { const q = consulta($('#l-buscar').value), e = $('#l-estado'
 function filaLista(c) { const d = decision(c), x = E[c.id] || {};
   const pill = { si: `<span class="pill p-si">Sí · ${NGRUPO[x.g] || ''}</span>`, no: '<span class="pill p-no">No</span>', pend: '<span class="pill p-pend">Sin revisar</span>', inv: '<span class="pill p-pend">Número incompleto</span>' }[d];
   return `<tr data-id="${esc(c.id)}"><td>${c.e ? '★ ' : ''}<b>${esc(c.f)}</b><div class="sub">${esc(numBonito(c))} ${c.t.map((t) => `· ${esc(t)}`).join(' ')}</div></td>
-    <td>${pill}<div class="fila" style="margin-top:4px;gap:4px">${c.v ? `<select data-acc="g"><option value="">Sí, grupo…</option>${opcionesGrupo}</select><button class="btn peq rojo" data-acc="no">No</button>` : ''}</div></td>
+    <td>${pill} ${apoyo(c) ? pillApoyo(c) : ''}<div class="fila" style="margin-top:4px;gap:4px">${c.v ? `<select data-acc="g"><option value="">Sí, grupo…</option>${opcionesGrupo}</select><button class="btn peq rojo" data-acc="no">No</button>` : ''}${apartado(c) ? '' : `<button class="btn peq" data-acc="apoyo">${x.c ? 'Quitar apoyó' : 'Apoyó ✓'}</button>`}</div></td>
     <td><input type="text" data-acc="n" value="${esc(nombreDe(c))}"></td></tr>`; }
 function pintarLista(mas) { if (!mas) { filtrados = filtrar(); mostrados = 0; $('#l-tabla').innerHTML = ''; }
   const trozo = filtrados.slice(mostrados, mostrados + 100); mostrados += trozo.length;
@@ -478,7 +487,8 @@ $('#l-tabla').addEventListener('change', (ev) => { const tr = ev.target.closest(
   if (ev.target.dataset.acc === 'g' && ev.target.value) { x.d = 'si'; x.g = ev.target.value; }
   if (ev.target.dataset.acc === 'n') { const v = ev.target.value.trim(); if (v !== c.m) x.n = v; else delete x.n; limpio(c); guardar(); return; }
   guardar(); refila(tr); });
-$('#l-tabla').addEventListener('click', (ev) => { const b = ev.target.closest('[data-acc=no]'); if (!b) return; const tr = b.closest('tr'); const x = est(porId[tr.dataset.id]); x.d = 'no'; delete x.g; guardar(); refila(tr); });
+$('#l-tabla').addEventListener('click', (ev) => { const ba = ev.target.closest('[data-acc=apoyo]'); if (ba) { const tr = ba.closest('tr'); const c = porId[tr.dataset.id], x = est(c); if (x.c) delete x.c; else x.c = Date.now(); limpio(c); guardar(); refila(tr); return; }
+  const b = ev.target.closest('[data-acc=no]'); if (!b) return; const tr = b.closest('tr'); const x = est(porId[tr.dataset.id]); x.d = 'no'; delete x.g; guardar(); refila(tr); });
 function masivo(fn, texto) { const lista = filtrados.filter((c) => c.v); if (!lista.length) return;
   if (!confirm(`${texto} a ${lista.length} contactos. ¿Seguro?`)) return; lista.forEach((c) => { fn(est(c)); limpio(c); }); guardar(); pintarLista(); }
 $('#l-masivo-no').addEventListener('click', () => masivo((x) => { x.d = 'no'; delete x.g; }, 'Marcar «No»'));
@@ -534,23 +544,38 @@ $('#s-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[
 // ---------- 4. Seguimiento ----------
 function hace(ts) { const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`; }
 function pintarSeguir() { const f = $('#g-filtro').value, q = consulta($('#g-buscar').value);
-  const lista = CONTACTOS.filter((c) => { const x = E[c.id]; if (!x || !x.s1) return false; if (q && !c.b.includes(q)) return false;
+  $('#g-apart').textContent = APART_T ? `Boletas del panel actualizadas: ${new Date(APART_T).toLocaleString('es-CO')}.` : 'Abra el panel de la rifa en este navegador para que la Difusión reconozca quién ya apartó.';
+  const lista = CONTACTOS.filter((c) => { const x = E[c.id] || {}; if (q && !c.b.includes(q)) return false;
+    if (f === 'compro') return apoyo(c);
+    if (f === 'todos') return !!x.s1 || apoyo(c);
+    if (!x.s1) return false;
     if (x.sinwa) return f === 'sinwa'; if (f === 'sinwa') return false;
-    return f === 'esperando' ? !x.s2 : f === 'enlace' ? x.s2 && !x.c : x.c; }).sort((a, b) => E[b.id].s1 - E[a.id].s1);
+    if (apoyo(c)) return false;
+    return f === 'esperando' ? !x.s2 : !!x.s2; }).sort((a, b) => ((E[b.id] || {}).s1 || 0) - ((E[a.id] || {}).s1 || 0));
   if (!lista.length) { $('#g-lista').innerHTML = '<p style="margin:0">Nada por aquí todavía.</p>'; return; }
-  $('#g-lista').innerHTML = lista.slice(0, 200).map((c) => { const x = E[c.id];
+  $('#g-lista').innerHTML = lista.slice(0, 200).map((c) => { const x = E[c.id] || {}; const ap = apoyo(c);
+    const sub = x.s1 ? `Saludado ${hace(x.s1)}${x.r ? ' · respondió' : ''}${x.s2 ? ' · invitación enviada ' + hace(x.s2) : ''}` : 'No lo saludó desde la Difusión';
+    let bot = '';
+    if (ap) bot = pillApoyo(c) + (x.c && !apartado(c) ? '<button class="btn peq" data-acc="nocompro">Deshacer</button>' : '');
+    else if (x.sinwa) bot = '<span class="pill p-no">Sin WhatsApp</span>';
+    else if (!x.s2) bot = `<button class="btn peq rojo" data-acc="sinwa" title="WhatsApp dijo que el número no es válido o es de otra persona">Sin WhatsApp ✕</button><button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="yainv" title="Ya le envié la invitación por mi celular">Ya se la envié</button><button class="btn peq" data-acc="compro">Apoyó ✓</button><button class="btn verde" data-acc="enlace">Respondió → Enviar invitación ↗</button>`;
+    else bot = `<button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="enlace">Reenviar invitación ↗</button><button class="btn peq" data-acc="vender">Registrar venta en el panel ↗</button><button class="btn peq" data-acc="compro">Apoyó ✓</button>`;
     return `<div class="item" data-id="${esc(c.id)}"><div class="fila" style="justify-content:space-between"><div><b>${esc(c.f)}</b>
-      <div class="sub">Saludado ${hace(x.s1)}${x.r ? ' · respondió' : ''}${x.s2 ? ' · invitación enviada ' + hace(x.s2) : ''}</div></div>
-      <div class="fila">${!x.s2 ? `<button class="btn peq rojo" data-acc="sinwa" title="WhatsApp dijo que el número no es válido o es de otra persona">Sin WhatsApp ✕</button><button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="yainv" title="Ya le envié la invitación por mi celular">Ya se la envié</button><button class="btn verde" data-acc="enlace">Respondió → Enviar invitación ↗</button>` : ''}
-      ${x.s2 && !x.c ? `<button class="btn peq" data-acc="chat">Abrir chat</button><button class="btn peq" data-acc="enlace">Reenviar invitación ↗</button><button class="btn peq" data-acc="vender">Apartó → registrar en el panel</button><button class="btn peq" data-acc="compro">Compró o apoyó ✓</button>` : ''}
-      ${x.c ? `<span class="pill p-oro">Apoyó ✓</span><button class="btn peq" data-acc="nocompro">Deshacer</button>` : ''}</div></div></div>`; }).join(''); }
+      <div class="sub">${sub}</div></div>
+      <div class="fila">${bot}</div></div></div>`; }).join(''); }
+function venderEnPanel(c) {
+  if (!confirm(`¿${c.f.split(' / ')[0]} le pidió la boleta por chat y usted la va a registrar en el panel?\n\nSi la persona ya apartó en la página, NO hace falta: aparece sola en «Apartaron o compraron».`)) return;
+  try { localStorage.setItem('rifaVentaPendiente', JSON.stringify({ nombre: c.f.split(' / ')[0].split('_')[0].trim(), cel: c.id.startsWith('57') ? c.id.slice(2) : '+' + c.id })); } catch (e) {}
+  window.open('admin.html#vender', 'panel'); }
+window.addEventListener('storage', (ev) => { if (ev.key !== 'rifaApartados') return; leerApartados(); pintarStats();
+  if (pestaña === 'seguir') pintarSeguir(); if (pestaña === 'recordar') pintarRecordar(); });
 $('#g-filtro').addEventListener('change', pintarSeguir); $('#s-buscar').addEventListener('input', pintarSaludar); $('#g-buscar').addEventListener('input', pintarSeguir);
 $('#g-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[data-acc]'); if (!b) return; const c = porId[b.closest('.item').dataset.id], x = est(c);
   if (b.dataset.acc === 'chat') { abrirWA(c.id, ''); return; }
   if (b.dataset.acc === 'sinwa') { x.sinwa = Date.now(); x.d = 'no'; delete x.g; guardar(); pintarSeguir(); return; }
   if (b.dataset.acc === 'yainv') { x.r = x.r || Date.now(); x.s2 = Date.now(); guardar(); pintarSeguir(); return; }
   if (b.dataset.acc === 'enlace') { abrirWA(c.id, rellenar(usaUsted(c) ? CFG.segUsted : CFG.segTu, nombreDe(c))); x.r = x.r || Date.now(); x.s2 = Date.now(); }
-  if (b.dataset.acc === 'vender') { try { localStorage.setItem('rifaVentaPendiente', JSON.stringify({ nombre: c.f.split(' / ')[0].split('_')[0].trim(), cel: c.id.startsWith('57') ? c.id.slice(2) : '+' + c.id })); } catch (e) {} x.c = Date.now(); guardar(); window.open('admin.html#vender', 'panel'); pintarSeguir(); return; }
+  if (b.dataset.acc === 'vender') { venderEnPanel(c); return; }
   if (b.dataset.acc === 'compro') x.c = Date.now();
   if (b.dataset.acc === 'nocompro') delete x.c;
   guardar(); pintarSeguir(); });
@@ -574,7 +599,7 @@ function pintarRecordar() {
   $('#c-cupo-sub').textContent = k ? `Es un cálculo: suma a lo que anotó (${CFG.cupo.u}) los saludos y recordatorios que gastan cupo enviados desde aquí. Compárelo de vez en cuando con lo que dice WhatsApp y actualícelo.` : 'En WhatsApp: Ajustes → (aviso de límite) → «Nuevos chats iniciados». Escriba esos dos números y toque Actualizar.';
   if (k) { $('#c-usado').value = k.usado; $('#c-total').value = k.total; } else if (!$('#c-total').value) $('#c-total').value = 300;
   const f = $('#c-filtro').value, q = consulta($('#c-buscar').value), ahora = Date.now();
-  const lista = CONTACTOS.filter((c) => { const x = E[c.id]; if (!x || !x.s2 || x.c || x.sinwa) return false; if (q && !c.b.includes(q)) return false;
+  const lista = CONTACTOS.filter((c) => { const x = E[c.id]; if (!x || !x.s2 || apoyo(c) || x.sinwa) return false; if (q && !c.b.includes(q)) return false;
     if (f === 'no') return !!x.ni; if (x.ni) return false;
     return f === 'gratis' ? !x.nr : f === 'cupo' ? !!x.nr : true; })
     .sort((a, b) => { const A = E[a.id], B = E[b.id]; const ra = (A.rt || 0) > ahora - 2 * 86400000, rb = (B.rt || 0) > ahora - 2 * 86400000;
@@ -590,8 +615,8 @@ function pintarRecordar() {
         <button class="btn peq" data-acc="nr">${x.nr ? 'Sí me respondió' : 'No me ha respondido'}</button>
         <button class="btn peq rojo" data-acc="ni">Dijo que no</button>
         <button class="btn peq" data-acc="chat">Abrir chat</button>
-        <button class="btn peq" data-acc="vender">Apartó → registrar</button>
-        <button class="btn peq" data-acc="compro">Compró o apoyó ✓</button>
+        <button class="btn peq" data-acc="vender">Registrar venta en el panel ↗</button>
+        <button class="btn peq" data-acc="compro">Apoyó ✓</button>
         <button class="btn verde" data-acc="recordar">Recordar ↗${x.nr ? ' (gasta 1)' : ''}</button>`}</div></div>
       ${x.ni ? '' : `${reciente ? '<div class="alerta">Ya le recordó hace poco. Mejor espere un par de días.</div>' : ''}<div class="msg">${esc(msg)}</div>`}</div>`; }).join('');
 }
@@ -605,7 +630,7 @@ $('#c-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[
   if (a === 'ni') x.ni = Date.now();
   if (a === 'sini') delete x.ni;
   if (a === 'compro') x.c = Date.now();
-  if (a === 'vender') { try { localStorage.setItem('rifaVentaPendiente', JSON.stringify({ nombre: c.f.split(' / ')[0].split('_')[0].trim(), cel: c.id.startsWith('57') ? c.id.slice(2) : '+' + c.id })); } catch (e) {} x.c = Date.now(); guardar(); window.open('admin.html#vender', 'panel'); pintarRecordar(); return; }
+  if (a === 'vender') { venderEnPanel(c); return; }
   if (a === 'recordar') { if (x.nr && !confirm(`${c.f} no le ha respondido: este recordatorio gasta 1 de su cupo de WhatsApp. ¿Enviarlo?`)) return;
     abrirWA(c.id, it.querySelector('.msg').textContent); x.rc = (x.rc || 0) + 1; x.rt = Date.now(); if (x.nr) gasto(); }
   guardar(); pintarRecordar(); });
@@ -632,7 +657,7 @@ $('#a-cargar').addEventListener('change', async (ev) => { const f = ev.target.fi
   catch (e) { alert('Ese archivo no es un respaldo válido.'); } ev.target.value = ''; });
 $('#a-excel').addEventListener('click', () => { const f = (ts) => ts ? new Date(ts).toLocaleString('es-CO') : '';
   const filas = [['Nombre', 'Celular', 'Etiquetas', 'Decisión', 'Grupo', 'Nombre para saludar', 'Saludado', 'Invitación enviada', 'Recordatorios', 'No le ha respondido', 'Dijo que no', 'Apoyó']];
-  CONTACTOS.forEach((c) => { const x = E[c.id] || {}; filas.push([c.f, numBonito(c), c.t.join(' / '), { si: 'Sí', no: 'No', pend: 'Sin revisar', inv: 'Número incompleto' }[decision(c)], NGRUPO[x.g] || '', nombreDe(c), f(x.s1), f(x.s2), x.rc || '', x.nr ? 'Sí' : '', x.ni ? 'Sí' : '', x.c ? 'Sí' : '']); });
+  CONTACTOS.forEach((c) => { const x = E[c.id] || {}; filas.push([c.f, numBonito(c), c.t.join(' / '), { si: 'Sí', no: 'No', pend: 'Sin revisar', inv: 'Número incompleto' }[decision(c)], NGRUPO[x.g] || '', nombreDe(c), f(x.s1), f(x.s2), x.rc || '', x.nr ? 'Sí' : '', x.ni ? 'Sí' : '', apoyo(c) ? 'Sí' : '']); });
   bajar(`saludos_whatsapp_${fecha()}.csv`, '﻿' + filas.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n'), 'text/csv'); });
 $('#a-borrar').addEventListener('click', () => { if (!confirm('Se borran todas las decisiones y registros de saludos de este navegador. ¿Seguro?')) return; if (!confirm('Última confirmación: ¿borrar todo?')) return; E = {}; CFG = { ...CFG0 }; guardar(); armarCola(); pintarRevisar(); });
 
