@@ -197,6 +197,10 @@ function arrancar() {
       <div id="carpeta-box"></div>
       <p style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn gris" id="zip">⬇ Descargar todas las boletas (ZIP)</button> <span class="peq" id="zip-info"></span></p>
     </div>
+    <div class="tarjeta"><h2>👥 Compradores de Pedro → mis contactos de Google</h2>
+      <p class="peq" style="margin-top:0">Descarga un archivo para importar en <b>contacts.google.com</b> con los compradores de Pedro que tienen celular válido, con el nombre así: <b>PNDF Juan Pérez</b>. Deja por fuera a los que ya están en sus contactos de la Difusión (úselo en el navegador donde trabaja la Difusión) y a los que ya descargó antes. También le muestra las boletas de Pedro sin celular, para que él las complete.</p>
+      <p style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn gris" id="pndf">⬇ Descargar compradores de Pedro (PNDF)</button><label class="peq"><input type="checkbox" id="pndf-todos"> Incluir también los que ya descargué antes</label></p>
+    </div>
     <div class="tarjeta"><h2>Exportar</h2><button class="btn gris" id="excel">⬇ Descargar Excel de las 500 boletas</button></div>`;
   $('#v-vend').value = /pedro/i.test(quien()) ? 'pedro' : 'victor';
   $('#v-recibe').value = /pedro/i.test(quien()) ? 'Pedro' : 'Víctor';
@@ -209,6 +213,7 @@ function arrancar() {
   $('#s-buscar').onclick = sorteo;
   $('#excel').onclick = excel;
   $('#zip').onclick = descargarZip;
+  $('#pndf').onclick = exportarPedro;
   iniciarCarpeta();
   fb.onValue(r('rifa/estado'), (s) => { ESTADO = s.val() || {}; EST_L = true; pintar(); programarSync(); });
   fb.onValue(r('rifa3/b'), (s) => { R3 = s.val() || {}; pintar(); programarSync(); });
@@ -527,6 +532,48 @@ async function descargarZip() {
   const blob = await zip.generateAsync({ type: 'blob' });
   const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = `Boletas_clientes_${new Date().toISOString().slice(0, 10)}.zip`; document.body.appendChild(el); el.click(); el.remove();
   info.textContent = `✔ ${lista.length} cliente(s) en el ZIP.`;
+}
+// ---------- Compradores de Pedro → archivo para Google Contactos ----------
+function celValido(t) { const s = String(t || '').trim(); let d = s.replace(/\D/g, ''); if (!d) return null;
+  if (d.length === 10 && d[0] === '3') d = '57' + d; else if (d.startsWith('00')) d = d.slice(2); else if (!s.startsWith('+') && !d.startsWith('57')) return null;
+  if (d.startsWith('57')) return d.length === 12 && d[2] === '3' ? d : null;
+  return d.length >= 10 && d.length <= 15 ? d : null; }
+const nombreBonito = (n) => { n = String(n || '').replace(/\s+/g, ' ').trim(); return n === n.toUpperCase() || n === n.toLowerCase() ? n.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : n; };
+function bajarArchivo(nombre, texto, tipo) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: tipo })); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); }
+function exportarPedro() {
+  if (!RES_L || !EST_L || R3 === null) return aviso('Espere a que carguen los datos.');
+  // ventas de Pedro: las suyas en la Rifa 3 y las registradas en el panel como «Vendida por Pedro»
+  const ventas = [];
+  for (const id of Object.keys(R3)) { const q = dePedro(id); if (q && !ESTADO[id] && q.vendidaPor !== 'Víctor') ventas.push({ id, nombre: q.nombre || '', tel: q.tel || '', pago: q.estado === 'VENDIDA' }); }
+  filasDatos().filter((x) => x.est.v === 'pedro').forEach((x) => ventas.push({ id: x.id, nombre: x.d.nombre || '', tel: x.d.celular || '', pago: x.est.e === 'pago' }));
+  ventas.sort((a, b) => a.id.localeCompare(b.id));
+  let mios = new Set(); let hayContactos = false;
+  try { const c = JSON.parse(localStorage.getItem('difusionContactos_v1_' + (quien() || 'yo')) || '[]'); hayContactos = c.length > 0; mios = new Set(c.map((x) => x.id)); } catch (e) {}
+  let antes = {}; try { antes = JSON.parse(localStorage.getItem('pndfDescargados') || '{}'); } catch (e) {}
+  const todos = $('#pndf-todos').checked;
+  const porTel = {}, sinCel = [];
+  for (const v of ventas) { const t = celValido(v.tel); if (!t) { sinCel.push(v); continue; } (porTel[t] = porTel[t] || []).push(v); }
+  let yaMios = 0, yaAntes = 0; const nuevos = [];
+  for (const [t, vs] of Object.entries(porTel)) { if (mios.has(t)) { yaMios++; continue; } if (antes[t] && !todos) { yaAntes++; continue; } nuevos.push({ t, vs }); }
+  const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+  if (nuevos.length) {
+    const filas = [['First Name', 'Last Name', 'Notes', 'Labels', 'Phone 1 - Label', 'Phone 1 - Value']];
+    for (const { t, vs } of nuevos) { const nom = nombreBonito(vs[0].nombre) || 'Comprador';
+      filas.push(['PNDF ' + nom, '', 'Rifa Brilla y Canta 2026 · compró a Pedro · boleta ' + vs.map((v) => `${v.id} y ${p3(par(+v.id))}`).join(', '), '* myContacts ::: Rifa Pedro', 'Mobile', '+' + t]); }
+    bajarArchivo(`contactos_PNDF_${new Date().toISOString().slice(0, 10)}.csv`, filas.map((r) => r.map(q).join(',')).join('\r\n'), 'text/csv');
+    const ahora = Date.now(); nuevos.forEach(({ t }) => { antes[t] = ahora; }); try { localStorage.setItem('pndfDescargados', JSON.stringify(antes)); } catch (e) {}
+  }
+  const txtPedro = 'Pedro, a estas boletas les falta el celular (o está incompleto) en la Rifa 3. ¿Me ayudas a completarlo?\n' + sinCel.map((v) => `• ${v.id} y ${p3(par(+v.id))} — ${v.nombre || '(sin nombre)'}${v.tel ? ' (anotado: ' + v.tel + ')' : ''}`).join('\n');
+  abrirModal(`<h2>Compradores de Pedro</h2>
+    <p>${nuevos.length ? `✔ Se descargó el archivo con <b>${nuevos.length}</b> contacto(s) nuevo(s).` : 'No hay contactos nuevos para descargar.'}</p>
+    <p class="peq">De ${ventas.length} boletas de Pedro: ${Object.keys(porTel).length} celulares válidos · ${yaMios} ya estaban en sus contactos · ${yaAntes} ya los había descargado antes · ${sinCel.length} boletas sin celular válido.${hayContactos ? '' : '<br>⚠️ En este navegador no encontré sus contactos de la Difusión, así que no pude descartar los que ya tiene. Mejor use este botón en el navegador donde trabaja la Difusión (Firefox).'}</p>
+    ${nuevos.length ? '<p class="peq"><b>Para importarlos:</b> entre a contacts.google.com con su cuenta victormanuelpc → <b>Importar</b> → elija el archivo <b>contactos_PNDF_….csv</b> que se descargó. Quedan con la etiqueta «Rifa Pedro» y se pasan solos a su celular.</p>' : ''}
+    ${sinCel.length ? `<h3 style="margin-bottom:4px">Boletas sin celular (${sinCel.length})</h3><textarea id="m-sincel" readonly style="width:100%;min-height:160px;font:inherit;font-size:.85rem">${esc(txtPedro)}</textarea>
+    <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn azul" id="m-copiar">Copiar para enviárselo a Pedro</button><button class="btn gris" id="m-sincsv">⬇ Descargar en Excel</button></p>` : ''}
+    <p><button class="btn gris" id="m-cerrar">Cerrar</button></p>`);
+  $('#m-cerrar').onclick = cerrarModal;
+  const cp = $('#m-copiar'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(txtPedro); cp.textContent = '¡Copiado!'; } catch (e) { $('#m-sincel').select(); cp.textContent = 'Cópielo con Ctrl + C'; } };
+  const sc = $('#m-sincsv'); if (sc) sc.onclick = () => bajarArchivo(`boletas_Pedro_sin_celular_${new Date().toISOString().slice(0, 10)}.csv`, '\ufeff' + [['Boleta', 'Nombre', 'Celular anotado', 'Estado']].concat(sinCel.map((v) => [`${v.id} y ${p3(par(+v.id))}`, v.nombre, v.tel, v.pago ? 'Pagó' : 'Debe'])).map((r) => r.map(q).join(';')).join('\r\n'), 'text/csv');
 }
 function abrirModal(html) { $('#modal-caja').innerHTML = html; $('#modal').classList.add('abierto'); }
 function cerrarModal() { $('#modal').classList.remove('abierto'); }
