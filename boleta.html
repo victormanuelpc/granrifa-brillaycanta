@@ -84,19 +84,20 @@ function pintar(r, pagada) {
     ${q.get('nueva') && !pagada ? '<h1>¡Listo! Tu boleta quedó apartada 🎉</h1>' : `<h1>Tu boleta ${id} y ${p3(par(n))}</h1>`}
     <p><span class="estado ${pagada ? 'pago' : 'debe'}">${pagada ? '✔ PAGÓ: ya participas en el sorteo' : '● DEBE: pendiente de pago'}</span></p>
     <canvas id="lienzo" aria-label="Boleta digital"></canvas>
-    <div class="fila"><button class="btn ${pagada ? 'btn-oro' : 'btn-borde'}" id="descargar">⬇ Descargar boleta${pagada ? '' : ' (DEBE)'}</button></div>
+    <div class="fila"><button class="btn ${pagada ? 'btn-oro' : 'btn-borde'}" id="descargar">⬇ Descargar boleta${pagada ? '' : ' (DEBE)'}</button>${pagada ? '' : `<a class="btn btn-oro" href="#comprobante" style="text-decoration:none">💳 ${r.tc ? 'Subir otro comprobante' : '¿Ya pagaste? Sube aquí tu comprobante'} ↓</a>`}</div>
     ${pagada ? `
       <div class="tarjeta"><h2>¡Gracias por apoyar a Brilla &amp; Canta!</h2>
       <p>Tu pago fue confirmado. Juegas el <b>19 de diciembre de 2026</b> con la <b>Lotería de Boyacá</b>: ganas los <b>$3.000.000</b> si cualquiera de tus dos números coincide con las tres últimas cifras del premio mayor.</p>
       <p class="gris">Código de tu boleta: <b>${codigoDe(n, k)}</b></p></div>` : `
-      <div class="tarjeta"><h2>Cómo pagar</h2>
+      <div class="tarjeta" id="comprobante" style="scroll-margin-top:12px"><h2>Cómo pagar y subir el comprobante</h2>
         <ol><li>Abre la app de tu banco o Nequi y elige <b>Bre-B</b> (o «enviar con llave»).</li>
         <li>Pega esta llave y envía <b>${pesos(DATOS.valor)}</b>:</li></ol>
         <div class="llave"><div><code>${esc(DATOS.llaveDonaciones)}</code><div class="gris">A nombre de ${esc(DATOS.titularLlave)}</div></div><button class="btn btn-azul" id="copiar">Copiar</button></div>
-        <ol start="3"><li>Toma un <b>pantallazo de la transferencia</b> en tu app del banco o Nequi (donde se ve que enviaste los $20.000) y súbelo aquí:</li></ol>
+        <ol start="3"><li>Guarda el comprobante: toma un <b>pantallazo de la transferencia</b> (donde se ve que enviaste los $20.000), o usa el botón <b>Compartir</b> o <b>Descargar</b> de tu banco o Nequi para guardarlo en el celular.</li>
+        <li>Toca <b>Subir comprobante</b> y elige la foto o el archivo (imagen o PDF):</li></ol>
         <p class="gris" style="margin-top:-4px">⚠️ No subas esta boleta: sube el comprobante del pago.</p>
         <input type="file" id="comp" accept="image/*,application/pdf" hidden>
-        <div class="fila"><button class="btn btn-oro" id="subir">📎 Subir comprobante</button></div>
+        <div class="fila"><button class="btn btn-oro" id="subir">📎 Subir comprobante (foto o PDF)</button></div>
         <p id="comp-estado" class="gris">${r.tc ? '<span class="ok">✔ Ya recibimos tu comprobante. Lo estamos verificando.</span> Si quieres, puedes subir otro.' : ''}</p>
         <div id="comp-vista"></div>
         <p class="gris">Cuando confirmemos el pago, vuelve a este mismo enlace: tu boleta cambiará a <b style="color:var(--verde)">PAGÓ</b>. Recuerda: boleta sin cancelar no entra en sorteo.</p>
@@ -113,6 +114,7 @@ function pintar(r, pagada) {
     $('#copiar').onclick = (e) => copiar(DATOS.llaveDonaciones, e.target);
     $('#subir').onclick = () => $('#comp').click();
     $('#comp').onchange = subir;
+    if (location.hash === '#comprobante') setTimeout(() => $('#comprobante').scrollIntoView({ behavior: 'smooth' }), 300);
   }
 }
 

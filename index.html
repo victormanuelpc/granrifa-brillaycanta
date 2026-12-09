@@ -200,6 +200,9 @@ h2{font-size:clamp(1.7rem,4.5vw,2.5rem)}
 .pagar h3{margin:0 0 8px}
 .pagar ol{margin:0 0 12px;padding-left:22px}.pagar li{margin:4px 0}
 .pagar .llave{margin:6px 0 10px}
+.pagar-subir{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.pagar-subir .btn{text-decoration:none}
+.pagar-subir p{margin:0;color:var(--gris);font-size:.92rem}
 
 /* redes y pie */
 .btn-red{display:inline-block;padding:10px 18px;border-radius:999px;font-weight:800;text-decoration:none;color:#fff;background:#1877f2}
@@ -373,7 +376,9 @@ footer b{color:#dfe6ff}
       <div><div style="font-size:.85rem;color:var(--gris);font-weight:700">Llave Bre-B</div><code id="llave2"></code><div style="font-size:.82rem;color:var(--gris)">A nombre de <span id="titular2"></span></div></div>
       <button class="btn btn-azul" id="copiar2" style="padding:10px 18px">Copiar</button>
     </div>
-    <ol start="3"><li>Toma un <b>pantallazo de la transferencia</b> y súbelo en el enlace de tu boleta (lo recibes al apartar), o envíalo por <a id="wa-pago" target="_blank" rel="noopener">WhatsApp</a>.</li></ol>
+    <ol start="3"><li>Guarda el comprobante: toma un <b>pantallazo de la transferencia</b>, o usa el botón <b>Compartir</b> o <b>Descargar</b> de tu banco para guardarlo en el celular (sirve foto o PDF).</li>
+      <li><b>Súbelo aquí:</b></li></ol>
+    <div id="pagar-subir"></div>
   </div>
   <div id="mis-boletas"></div>
 
@@ -474,8 +479,16 @@ $('#mosaico2').innerHTML = (DATOS.galeria2 || []).map((f) => `<img src="img/${f}
 document.querySelectorAll('.mosaico img, .fotos-hito img').forEach((i) => i.addEventListener('click', () => { visor.querySelector('img').src = i.src; visor.classList.add('abierto'); }));
 
 // ---------- mis boletas (guardadas en este celular) ----------
+function pagarSubir(lista) {
+  const waPago = wa('Hola, ya pagué mi boleta de la Gran Rifa de Brilla & Canta. Te envío el comprobante de la transferencia.');
+  $('#pagar-subir').className = 'pagar-subir';
+  $('#pagar-subir').innerHTML = lista.length
+    ? lista.map((x) => `<a class="btn btn-oro" href="boleta.html?n=${p3(x.n)}&k=${x.k}#comprobante">📎 Subir comprobante · boleta ${p3(x.n)} y ${p3(par(x.n))}</a>`).join('') + `<p>o, si prefieres, <a target="_blank" rel="noopener" href="${waPago}">envíalo por WhatsApp</a>.</p>`
+    : `<p>Abre el <b>enlace de tu boleta</b> (te llegó por WhatsApp cuando la apartaste) y toca <b>📎 Subir comprobante</b>. ¿No lo encuentras? Envíanos el comprobante por WhatsApp:</p><a class="btn btn-wa" target="_blank" rel="noopener" href="${waPago}">📤 Ya pagué: enviar comprobante por WhatsApp</a>`;
+}
 function misBoletas() {
   const lista = local.get('rifaMis', []);
+  pagarSubir(lista);
   $('#mis-boletas').innerHTML = lista.length ? `<div class="mis"><b>Tus boletas en este celular:</b><br>${lista.map((x) => `<span class="mi"><a href="boleta.html?n=${p3(x.n)}&k=${x.k}">🎟️ ${p3(x.n)} y ${p3(par(x.n))}</a><button class="quitar" data-k="${x.k}" title="Quitar de esta lista" aria-label="Quitar de esta lista">×</button></span>`).join('')}</div>` : '';
 }
 $('#mis-boletas').addEventListener('click', (e) => {
@@ -590,7 +603,7 @@ $('#montos').addEventListener('click', (e) => {
 function actualizaDonar() { $('#donar-wa').href = wa(monto ? `Hola, acabo de donar ${pesos(monto)} a Brilla & Canta.` : 'Hola, acabo de hacer una donación a Brilla & Canta.'); }
 actualizaDonar();
 $('#wa-dudas').href = wa('Hola, tengo una pregunta sobre la Gran Rifa de Brilla & Canta.');
-$('#wa-pago').href = wa('Hola, ya pagué mi boleta de la Gran Rifa de Brilla & Canta. Te envío el pantallazo de la transferencia.');
+
 $('#copiar').addEventListener('click', async (e) => {
   try { await navigator.clipboard.writeText(DATOS.llaveDonaciones); e.target.textContent = '¡Copiada!'; } catch (_) { e.target.textContent = 'Cópiala a mano'; }
   setTimeout(() => (e.target.textContent = 'Copiar'), 2000);
