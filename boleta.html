@@ -60,6 +60,8 @@ const enlace = location.origin + location.pathname + `?n=${id}&k=${k}`;
 const wa = (t) => 'https://wa.me/' + DATOS.whatsapp + '?text=' + encodeURIComponent(t);
 const app = $('#app');
 
+// el celular o computador del equipo (Víctor o Pedro) no guarda las boletas de los clientes que abre
+const esEquipo = (() => { try { return !!(localStorage.getItem('rifaQuien') || localStorage.getItem('rifa3Quien')); } catch (e) { return false; } })();
 function olvidar() { local.set('rifaMis', local.get('rifaMis', []).filter((x) => x.k !== k)); }
 
 async function cargar() {
@@ -74,7 +76,7 @@ async function cargar() {
   }
   if (!r) { olvidar(); app.innerHTML = '<h1>Esta boleta no existe</h1><p>La reserva fue anulada o el enlace no es válido.</p><a class="btn btn-azul" href="index.html#rifa">Elegir otra boleta</a>'; return; }
   const pagada = est && est.e === 'pago';
-  const lista = local.get('rifaMis', []); if (!lista.some((x) => x.n === n && x.k === k)) { lista.push({ n, k }); local.set('rifaMis', lista); }
+  const lista = local.get('rifaMis', []); if (!esEquipo && !lista.some((x) => x.n === n && x.k === k)) { lista.push({ n, k }); local.set('rifaMis', lista); }
   pintar(r, pagada);
 }
 

@@ -486,8 +486,11 @@ function pagarSubir(lista) {
     ? lista.map((x) => `<a class="btn btn-oro" href="boleta.html?n=${p3(x.n)}&k=${x.k}#comprobante">📎 Subir comprobante · boleta ${p3(x.n)} y ${p3(par(x.n))}</a>`).join('') + `<p>o, si prefieres, <a target="_blank" rel="noopener" href="${waPago}">envíalo por WhatsApp</a>.</p>`
     : `<p>Abre el <b>enlace de tu boleta</b> (te llegó por WhatsApp cuando la apartaste) y toca <b>📎 Subir comprobante</b>. ¿No lo encuentras? Envíanos el comprobante por WhatsApp:</p><a class="btn btn-wa" target="_blank" rel="noopener" href="${waPago}">📤 Ya pagué: enviar comprobante por WhatsApp</a>`;
 }
+// el celular o computador del equipo (Víctor o Pedro) no guarda las boletas de los clientes que abre
+const esEquipo = (() => { try { return !!(localStorage.getItem('rifaQuien') || localStorage.getItem('rifa3Quien')); } catch (e) { return false; } })();
 function misBoletas() {
-  const lista = local.get('rifaMis', []);
+  if (esEquipo && local.get('rifaMis', []).length) local.set('rifaMis', []); // limpia las boletas de clientes que quedaron guardadas en el equipo
+  const lista = esEquipo ? [] : local.get('rifaMis', []);
   pagarSubir(lista);
   $('#mis-boletas').innerHTML = lista.length ? `<div class="mis"><b>Tus boletas en este celular:</b><br>${lista.map((x) => `<span class="mi"><a href="boleta.html?n=${p3(x.n)}&k=${x.k}">🎟️ ${p3(x.n)} y ${p3(par(x.n))}</a><button class="quitar" data-k="${x.k}" title="Quitar de esta lista" aria-label="Quitar de esta lista">×</button></span>`).join('')}</div>` : '';
 }
