@@ -194,7 +194,7 @@ function arrancar() {
       <p style="margin-bottom:0"><button class="btn wa" id="s-avisar" style="display:none">📣 Avisar el resultado a los compradores</button></p>
     </div>
     <div class="tarjeta"><h2>📁 Boletas de sus clientes</h2>
-      <p class="peq" style="margin-top:0">Las boletas se reparten en dos subcarpetas, <b>Víctor</b> y <b>Pedro</b>, según quién vendió (lo de la página va a Víctor; a Pedro, sus ventas de la Rifa 3 y las registradas como «Vendida por Pedro»). Ahí cada cliente queda con su carpeta, con su nombre y cuántas boletas tiene (ej.: «Luis Carlos (4 boletas)»), y adentro su boleta DEBE, el comprobante de pago que suba y, cuando confirme el pago, la boleta PAGÓ.</p>
+      <p class="peq" style="margin-top:0">Las boletas se reparten en dos subcarpetas, <b>Víctor</b> y <b>Pedro</b> (cada una con su total, ej.: «Víctor (16 boletas)»), según quién vendió (lo de la página va a Víctor; a Pedro, sus ventas de la Rifa 3 y las registradas como «Vendida por Pedro»). Ahí cada cliente queda con su carpeta, con su nombre y cuántas boletas tiene (ej.: «Luis Carlos (4 boletas)»), y adentro su boleta DEBE, el comprobante de pago que suba y, cuando confirme el pago, la boleta PAGÓ.</p>
       <div id="carpeta-box"></div>
       <p style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn gris" id="zip">⬇ Descargar todas las boletas (ZIP)</button> <span class="peq" id="zip-info"></span></p>
     </div>
@@ -510,8 +510,23 @@ async function sincronizarCarpeta(manual) {
       if (h.kind === 'directory') { await copiar(h, await a.getDirectoryHandle(n, { create: true })); continue; }
       if (await existe(a, n)) continue; const f = await h.getFile(); const fh = await a.getFileHandle(n, { create: true }); const w = await fh.createWritable(); await w.write(f); await w.close(); } };
     const esc2 = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    for (const b of boletasDeClientes()) { try {
-      const raiz = raices[b.vendedor] || (raices[b.vendedor] = await sub(CARPETA, b.vendedor, b.vendedor));
+    const lista = boletasDeClientes();
+    // las carpetas Víctor y Pedro también llevan su total: «Víctor (16 boletas)»
+    const total = {}; lista.forEach((b) => { total[b.vendedor] = (total[b.vendedor] || 0) + 1; });
+    const raizDe = async (v) => {
+      if (raices[v]) return raices[v];
+      const nombre = `${v} (${total[v]} ${total[v] === 1 ? 'boleta' : 'boletas'})`;
+      const re = new RegExp('^(' + esc2(v) + '|' + esc2(sinTilde(v)) + ')( \\(\\d+ boletas?\\))?$');
+      for (const n of await carpetasDe(CARPETA)) {
+        if (!re.test(n) || n === nombre || n === sinTilde(nombre)) continue;
+        try { const h = await CARPETA.getDirectoryHandle(n); let hecho = false;
+          if (h.move) { try { await h.move(nombre); hecho = true; } catch (e) {} } // renombrar directo (rápido)
+          if (!hecho) { await copiar(h, await sub(CARPETA, nombre, sinTilde(nombre))); await CARPETA.removeEntry(n, { recursive: true }); }
+        } catch (e) { console.warn('renombrar', n, e); } }
+      return (raices[v] = await sub(CARPETA, nombre, sinTilde(nombre)));
+    };
+    for (const b of lista) { try {
+      const raiz = await raizDe(b.vendedor);
       const dir = await sub(raiz, b.carpeta, 'Boleta ' + b.x.id);
       // si el cliente ya tenía carpeta con otro nombre (sin conteo, o con otro número de boletas), se pasa todo a la nueva y se quita la vieja
       const clave = b.vendedor + '/' + b.base;
@@ -545,8 +560,10 @@ async function descargarZip() {
   if (!window.JSZip) return aviso('No cargó el generador de ZIP; revisa el internet.');
   const lista = boletasDeClientes(); if (!lista.length) return aviso('Todavía no hay boletas de clientes.');
   const info = $('#zip-info'); const zip = new JSZip(); let i = 0;
+  const total = {}; lista.forEach((b) => { total[b.vendedor] = (total[b.vendedor] || 0) + 1; });
+  const raiz = (v) => `${v} (${total[v]} ${total[v] === 1 ? 'boleta' : 'boletas'})`;
   for (const b of lista) { for (const a of b.archivos) {
-    const z = zip.folder(b.vendedor).folder(b.carpeta);
+    const z = zip.folder(raiz(b.vendedor)).folder(b.carpeta);
     if (a.comprobante) { const c = await comprobanteDe(b.x); if (c) z.file(a.nombre + '.' + c.ext, c.blob); continue; }
     z.file(a.nombre, await imagenBoleta(b.x, a.pagada)); } info.textContent = `Preparando… ${++i} de ${lista.length}`; }
   const blob = await zip.generateAsync({ type: 'blob' });
