@@ -194,7 +194,7 @@ function arrancar() {
       <p style="margin-bottom:0"><button class="btn wa" id="s-avisar" style="display:none">📣 Avisar el resultado a los compradores</button></p>
     </div>
     <div class="tarjeta"><h2>📁 Boletas de sus clientes</h2>
-      <p class="peq" style="margin-top:0">Las boletas se reparten en dos subcarpetas, <b>Víctor</b> y <b>Pedro</b>, según quién vendió (lo de la página va a Víctor; a Pedro, sus ventas de la Rifa 3 y las registradas como «Vendida por Pedro»). Ahí cada cliente queda con su carpeta (con su nombre) y adentro su boleta DEBE, el comprobante de pago que suba y, cuando confirme el pago, la boleta PAGÓ. Si el cliente sube el comprobante otra vez, el último queda con su nombre normal y el anterior se marca con «ANTERIOR».</p>
+      <p class="peq" style="margin-top:0">Las boletas se reparten en dos subcarpetas, <b>Víctor</b> y <b>Pedro</b>, según quién vendió (lo de la página va a Víctor; a Pedro, sus ventas de la Rifa 3 y las registradas como «Vendida por Pedro»). Ahí cada cliente queda con su carpeta, con su nombre y cuántas boletas tiene (ej.: «Luis Carlos (4 boletas)»), y adentro su boleta DEBE, el comprobante de pago que suba y, cuando confirme el pago, la boleta PAGÓ.</p>
       <div id="carpeta-box"></div>
       <p style="margin-bottom:0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn gris" id="zip">⬇ Descargar todas las boletas (ZIP)</button> <span class="peq" id="zip-info"></span></p>
     </div>
@@ -451,6 +451,9 @@ function boletasDeClientes() {
   if (R3) for (const id of Object.keys(R3)) { const q = dePedro(id); if (!q || ESTADO[id] || !q.nombre) continue;
     const x = { id, n: +id, k: q.k || '', r3: true, d: { nombre: q.nombre, celular: q.tel || '' }, est: { e: q.estado === 'VENDIDA' ? 'pago' : 'debe' } };
     lista.push(armar(x, q.vendidaPor === 'Víctor' ? 'Víctor' : 'Pedro')); }
+  // al nombre de cada carpeta se le agrega cuántas boletas tiene ese cliente: «Luis Carlos (4 boletas)»
+  const cuenta = {}; lista.forEach((b) => { const k = b.vendedor + '/' + b.carpeta; cuenta[k] = (cuenta[k] || 0) + 1; });
+  lista.forEach((b) => { const c = cuenta[b.vendedor + '/' + b.carpeta]; b.base = b.carpeta; b.carpeta = `${b.carpeta} (${c} ${c === 1 ? 'boleta' : 'boletas'})`; });
   return lista;
 }
 // trae el comprobante guardado (imagen o PDF) y lo devuelve como archivo
@@ -493,45 +496,36 @@ async function elegirCarpeta() {
 }
 function programarCarpeta(ms = 2500) { clearTimeout(tCarpeta); if (CARPETA && PERMISO === 'granted') tCarpeta = setTimeout(() => sincronizarCarpeta(false), ms); }
 async function existe(dir, nombre) { try { await dir.getFileHandle(nombre); return true; } catch (e) { return false; } }
-// Si el cliente subió el comprobante más de una vez, solo el último queda con su nombre normal;
-// los anteriores se conservan en la misma carpeta con «_ANTERIOR» al final, para no confundirlos.
-async function marcarAnteriores(dir, id, actual) {
-  const re = new RegExp(`^Comprobante_${id}_\\d{4}-\\d{2}-\\d{2}_\\d{4}\\.(jpg|png|pdf)$`, 'i');
-  const viejos = [];
-  try { for await (const [nombre, h] of dir.entries()) if (h.kind === 'file' && re.test(nombre) && !nombre.startsWith(actual + '.')) viejos.push(nombre); }
-  catch (e) { return 0; }
-  let n = 0;
-  for (const nombre of viejos) { try {
-    const nuevo = nombre.replace(/\.(\w+)$/, '_ANTERIOR.$1');
-    if (!(await existe(dir, nuevo))) {
-      const f = await (await dir.getFileHandle(nombre)).getFile();
-      const w = await (await dir.getFileHandle(nuevo, { create: true })).createWritable(); await w.write(f); await w.close();
-    }
-    await dir.removeEntry(nombre); n++;
-  } catch (e) { console.warn('comprobante anterior', nombre, e); } }
-  return n;
-}
 async function sincronizarCarpeta(manual) {
   if (!CARPETA || PERMISO !== 'granted' || ocupado || !RES_L) return;
-  ocupado = true; let nuevas = 0, marcados = 0;
+  ocupado = true; let nuevas = 0;
   try {
     const fallos = [];
     const sinTilde = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     // algunos sistemas no aceptan tildes o ñ en carpetas: en ese caso se usa el nombre sin tildes
     const sub = async (padre, nombre, otro) => { let d = await padre.getDirectoryHandle(nombre, { create: true }); if (d.isSameEntry && await d.isSameEntry(padre)) d = await padre.getDirectoryHandle(sinTilde(nombre) || otro, { create: true }); return d; };
-    const raices = {};
+    const raices = {}, nombres = {}, movidas = new Set();
+    const carpetasDe = async (dir) => { const l = []; for await (const [n, h] of dir.entries()) if (h.kind === 'directory') l.push(n); return l; };
+    const copiar = async (de, a) => { for await (const [n, h] of de.entries()) {
+      if (h.kind === 'directory') { await copiar(h, await a.getDirectoryHandle(n, { create: true })); continue; }
+      if (await existe(a, n)) continue; const f = await h.getFile(); const fh = await a.getFileHandle(n, { create: true }); const w = await fh.createWritable(); await w.write(f); await w.close(); } };
+    const esc2 = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (const b of boletasDeClientes()) { try {
       const raiz = raices[b.vendedor] || (raices[b.vendedor] = await sub(CARPETA, b.vendedor, b.vendedor));
       const dir = await sub(raiz, b.carpeta, 'Boleta ' + b.x.id);
+      // si el cliente ya tenía carpeta con otro nombre (sin conteo, o con otro número de boletas), se pasa todo a la nueva y se quita la vieja
+      const clave = b.vendedor + '/' + b.base;
+      if (!movidas.has(clave)) { movidas.add(clave);
+        const l = nombres[b.vendedor] || (nombres[b.vendedor] = await carpetasDe(raiz));
+        const re = new RegExp('^(' + esc2(b.base) + '|' + esc2(sinTilde(b.base)) + ')( \\(\\d+ boletas?\\))?$');
+        for (const n of l) { if (n === dir.name || !re.test(n)) continue;
+          try { await copiar(await raiz.getDirectoryHandle(n), dir); await raiz.removeEntry(n, { recursive: true }); } catch (e) { console.warn('mover', n, e); } } }
       for (const a of b.archivos) {
         if (a.comprobante) {
-          if (!((await existe(dir, a.nombre + '.jpg')) || (await existe(dir, a.nombre + '.png')) || (await existe(dir, a.nombre + '.pdf')))) {
-            const c = await comprobanteDe(b.x); if (!c) continue;
-            const fc = await dir.getFileHandle(a.nombre + '.' + c.ext, { create: true }); const wc = await fc.createWritable(); await wc.write(c.blob); await wc.close();
-            nuevas++;
-          }
-          marcados += await marcarAnteriores(dir, b.x.id, a.nombre);
-          continue;
+          if ((await existe(dir, a.nombre + '.jpg')) || (await existe(dir, a.nombre + '.png')) || (await existe(dir, a.nombre + '.pdf'))) continue;
+          const c = await comprobanteDe(b.x); if (!c) continue;
+          const fc = await dir.getFileHandle(a.nombre + '.' + c.ext, { create: true }); const wc = await fc.createWritable(); await wc.write(c.blob); await wc.close();
+          nuevas++; continue;
         }
         if (await existe(dir, a.nombre)) continue;
         const blob = await imagenBoleta(b.x, a.pagada);
@@ -540,8 +534,7 @@ async function sincronizarCarpeta(manual) {
       }
     } catch (e) { if (e && e.name === 'NotAllowedError') throw e; fallos.push(b.vendedor + ' / ' + b.carpeta); console.warn('carpeta', b.carpeta, e); } }
     GUARDADAS += nuevas;
-    const hora = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-    pintarCarpeta((nuevas ? `✔ ${nuevas} archivo(s) nuevo(s) guardado(s) ${hora}` : (manual && !marcados ? '✔ La carpeta ya estaba al día.' : '')) + (marcados ? ` ✔ ${marcados} comprobante(s) viejo(s) marcado(s) como ANTERIOR ${hora}` : '') + (fallos.length ? ` ⚠️ No se pudo crear la carpeta de: ${fallos.join(', ')}` : ''));
+    pintarCarpeta((nuevas ? `✔ ${nuevas} archivo(s) nuevo(s) guardado(s) ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}` : (manual ? '✔ La carpeta ya estaba al día.' : '')) + (fallos.length ? ` ⚠️ No se pudo crear la carpeta de: ${fallos.join(', ')}` : ''));
     if (nuevas) aviso(`📁 ${nuevas} archivo(s) guardado(s) en la carpeta.`);
   } catch (e) {
     if (e && e.name === 'NotAllowedError') { PERMISO = 'prompt'; pintarCarpeta(); } else pintarCarpeta('No se pudo guardar: ' + (e && e.message || e));
