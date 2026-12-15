@@ -24,6 +24,7 @@ h2{font-size:1.1rem;margin:0 0 10px}
 .cifras div{background:#fff;border:1px solid var(--borde);border-radius:14px;padding:12px}
 .cifras b{display:block;font-size:1.6rem}
 .cifras span{color:var(--gris);font-size:.85rem}
+.cifras small{font-size:.75rem;color:var(--gris)}
 .btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;font:inherit;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .azul{background:var(--azul);color:#fff}.verde{background:var(--verde);color:#fff}.rojo{background:#fde8ea;color:var(--rojo)}.gris{background:#eef1f8;color:var(--texto)}.wa{background:#1fae5b;color:#fff}.oro{background:var(--oro);color:var(--noche)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -243,14 +244,21 @@ function pintar() {
   const todas = filasDatos();
   guardarApartados(todas);
   const pagas = todas.filter((x) => x.est.e === 'pago'), deben = todas.filter((x) => x.est.e === 'debe'), revisar = deben.filter((x) => x.d.tc);
-  const pedro = R3 ? Object.keys(R3).filter((id) => dePedro(id) && !ESTADO[id]).length : 0;
+  // ventas propias de Pedro en la Rifa 3 (no pasaron por la plataforma): también cuentan en las cifras de plata
+  const r3 = R3 ? Object.keys(R3).filter((id) => dePedro(id) && !ESTADO[id]).map((id) => R3[id]) : [];
+  const pedro = r3.length, r3Pag = r3.filter((q) => q.estado === 'VENDIDA').length;
+  const abono = (q) => (+q.abono || 0) || (q.estado === 'VENDIDA' ? VALOR : 0);
+  const r3Plata = (quien) => r3.filter((q) => (q.recibidoPor || 'Pedro') === quien).reduce((t, q) => t + abono(q), 0);
+  const r3Total = r3.reduce((t, q) => t + abono(q), 0);
+  const peq = (t) => `<br><small>${t}</small>`;
   $('#conflictos').style.display = CONFLICTOS.length ? 'block' : 'none';
   $('#conflictos').innerHTML = CONFLICTOS.length ? `⚠️ <b>Posible doble venta</b> con la Rifa 3 de Pedro: ${CONFLICTOS.join(', ')}. La boleta está aquí y allá con compradores distintos. Pónganse de acuerdo y anulen una de las dos.` : '';
   $('#cifras').innerHTML = [
-    [pagas.length, 'pagadas'], [revisar.length, 'comprobantes por revisar'], [deben.length - revisar.length, 'apartadas sin comprobante'],
-    [500 - todas.length - pedro, 'disponibles'], [pedro, 'vendidas por Pedro (Rifa 3)'], [pesos(pagas.length * VALOR), 'recaudado (confirmado)'],
-    [pesos(pagas.filter((x) => x.d.recibe === 'Víctor').length * VALOR), '💵 en poder de Víctor'],
-    [pesos(pagas.filter((x) => x.d.recibe === 'Pedro').length * VALOR), '💵 en poder de Pedro'],
+    [pagas.length + r3Pag, 'pagadas en total' + peq(`${pagas.length} de la plataforma · ${r3Pag} de la Rifa 3`)], [revisar.length, 'comprobantes por revisar'], [deben.length - revisar.length, 'apartadas sin comprobante'],
+    [500 - todas.length - pedro, 'disponibles'], [pedro, 'vendidas por Pedro (Rifa 3)' + peq(`${r3Pag} pagadas · ${pedro - r3Pag} deben`)],
+    [pesos(pagas.length * VALOR + r3Total), 'recaudado en total' + peq('plataforma + Rifa 3')],
+    [pesos(pagas.filter((x) => x.d.recibe === 'Víctor').length * VALOR + r3Plata('Víctor')), '💵 en poder de Víctor'],
+    [pesos(pagas.filter((x) => x.d.recibe === 'Pedro').length * VALOR + r3Plata('Pedro')), '💵 en poder de Pedro'],
     ...(pagas.some((x) => !x.d.recibe) ? [[pesos(pagas.filter((x) => !x.d.recibe).length * VALOR), '💵 sin indicar quién lo tiene']] : []),
   ].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('');
   document.querySelectorAll('#filtros button').forEach((b) => b.classList.toggle('activo', b.dataset.f === filtro));
