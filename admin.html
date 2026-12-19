@@ -414,20 +414,27 @@ function pintarAplazo() {
   box.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><span>📢 <b>Aviso del aplazamiento</b> (del ${esc(DATOS.aplazadaDe)} al ${esc(DATOS.fechaSorteoTexto || '')}): <b>${env}</b> de ${lista.length} clientes avisados (${nb} boletas) · <b>${ok}</b> confirmaron que se enteraron.</span><button class="btn azul" id="ap-abrir">Abrir lista de chequeo</button></div>`;
   $('#ap-abrir').onclick = abrirAplazo;
 }
+// cómo se abre WhatsApp: la app del PC (whatsapp://) o WhatsApp Web; se recuerda en este navegador
+const apModo = () => { try { return localStorage.getItem('apAbrir') || (/Android|iPhone|iPad/i.test(navigator.userAgent) ? 'web' : 'app'); } catch (e) { return 'app'; } };
+const apLink = (tel, txt) => apModo() === 'app' ? `whatsapp://send?phone=${tel}&text=${encodeURIComponent(txt)}` : `https://wa.me/${tel}?text=${encodeURIComponent(txt)}`;
 function abrirAplazo() {
   const lista = clientesAvisar(), st = apGet(), porId = Object.fromEntries(lista.map((c) => [c.id, c]));
   const fila = (c) => { const s = st[c.id] || {}, x = c.x; const tel = x.d.celular && telWa(x.d.celular).length >= 10;
     const bol = c.bs.map((b) => `${b.id} · ${p3(par(b.n))} (${b.est.e === 'pago' ? 'PAGÓ' : 'DEBE'})`).join('<br>');
     return `<tr data-id="${esc(c.id)}"><td><b>${esc(x.d.nombre)}</b>${c.bs.length > 1 ? ` <span class="chip pago">${c.bs.length} boletas</span>` : ''}<div class="peq">${bol}${x.d.celular ? '<br>' + esc(x.d.celular) : ''}</div></td>
-      <td>${tel ? `<a class="btn ${s.e ? 'gris' : 'wa'}" target="_blank" data-ap="enviar" href="https://wa.me/${telWa(x.d.celular)}?text=${encodeURIComponent(textoAplazamiento(c))}">${s.e ? '✔ Enviado · reenviar' : 'Enviar por WhatsApp'}</a>` : '<span class="peq">Sin celular</span>'}
+      <td>${tel ? `<a class="btn ${s.e ? 'gris' : 'wa'}" ${apModo() === 'app' ? '' : 'target="_blank"'} data-ap="enviar" href="${apLink(telWa(x.d.celular), textoAplazamiento(c))}">${s.e ? '✔ Enviado · reenviar' : 'Enviar por WhatsApp'}</a>${s.e ? '<button class="btn gris" data-ap="noenvie" style="margin-top:4px;padding:4px 8px;font-size:.8rem">↺ No lo envié</button>' : ''}` : '<span class="peq">Sin celular</span>'}
         <label class="peq" style="display:block;margin-top:4px"><input type="checkbox" data-ap="persona" ${s.p ? 'checked' : ''}> Avisado en persona</label></td>
       <td><label><input type="checkbox" data-ap="conf" ${s.c ? 'checked' : ''}> Se dio por enterado${c.bs.length > 1 ? ` (sus ${c.bs.length} boletas)` : ''}</label>${s.c ? `<div class="peq">${new Date(s.c).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>` : ''}</td></tr>`; };
   abrirModal(`<h2>📢 Aviso del aplazamiento · lista de chequeo</h2>
     <p class="peq">Va <b>un aviso por cliente</b>: si alguien tiene varias boletas, le llega un solo mensaje con todas y el enlace de cada una. 1) Toque <b>Enviar por WhatsApp</b>: se abre el chat con el mensaje listo. 2) Cuando la persona responda, marque <b>Se dio por enterado</b> (cuenta para todas sus boletas). Si le avisó en persona, márquelo también. Lo marcado queda guardado en este navegador.</p>
+    <p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Abrir con:</b> <select id="ap-modo"><option value="app" ${apModo() === 'app' ? 'selected' : ''}>App de WhatsApp en el PC</option><option value="web" ${apModo() === 'web' ? 'selected' : ''}>WhatsApp Web / celular</option></select></p>
     <div style="overflow-x:auto"><table><thead><tr><th>Cliente</th><th>Aviso</th><th>Confirmación</th></tr></thead><tbody id="ap-filas">${lista.map(fila).join('')}</tbody></table></div>
-    <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gris" id="ap-excel">⬇ Descargar la lista (Excel)</button><button class="btn gris" id="m-cerrar">Cerrar</button></p>`);
+    <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gris" id="ap-excel">⬇ Descargar la lista (Excel)</button><button class="btn gris" id="ap-reiniciar">↺ Reiniciar la lista</button><button class="btn gris" id="m-cerrar">Cerrar</button></p>`);
+  $('#ap-modo').onchange = (e) => { try { localStorage.setItem('apAbrir', e.target.value); } catch (_) {} abrirAplazo(); };
+  $('#ap-reiniciar').onclick = () => { if (!confirm('¿Borrar todas las marcas de la lista (enviados y confirmados) en este navegador y empezar de cero?')) return; apSet({}); abrirAplazo(); pintarAplazo(); };
   $('#m-cerrar').onclick = () => { cerrarModal(); pintarAplazo(); };
-  $('#ap-filas').onclick = (e) => { const a = e.target.closest('[data-ap=enviar]'); if (!a) return; const id = a.closest('tr').dataset.id; const o = apGet(); o[id] = Object.assign({}, o[id], { e: Date.now() }); apSet(o); a.textContent = '✔ Enviado · reenviar'; a.classList.remove('wa'); a.classList.add('gris'); pintarAplazo(); };
+  $('#ap-filas').onclick = (e) => { const ne = e.target.closest('[data-ap=noenvie]'); if (ne) { const id = ne.closest('tr').dataset.id; const o = apGet(); if (o[id]) { delete o[id].e; delete o[id].p; } apSet(o); abrirAplazo(); pintarAplazo(); return; }
+    const a = e.target.closest('[data-ap=enviar]'); if (!a) return; const id = a.closest('tr').dataset.id; const o = apGet(); o[id] = Object.assign({}, o[id], { e: Date.now() }); apSet(o); a.textContent = '✔ Enviado · reenviar'; a.classList.remove('wa'); a.classList.add('gris'); pintarAplazo(); };
   $('#ap-filas').onchange = (e) => { const c = e.target.closest('[data-ap]'); if (!c) return; const id = c.closest('tr').dataset.id; const o = apGet(); const s = Object.assign({}, o[id]);
     if (c.dataset.ap === 'conf') { if (c.checked) s.c = Date.now(); else delete s.c; }
     if (c.dataset.ap === 'persona') { if (c.checked) { s.p = Date.now(); s.e = s.e || s.p; } else delete s.p; }
