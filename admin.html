@@ -402,7 +402,7 @@ function textoAplazamiento(c) {
     cuerpo = `Sus ${bs.length} boletas siguen siendo válidas con los mismos números${deben.length ? (pagas.length ? '; las que están pendientes de pago las puede pagar hasta antes del sorteo' : ', y tiene plazo para pagarlas hasta antes del sorteo') : ''}. Aquí puede ver y descargar cada una, actualizada con la nueva fecha:\n` + bs.map(linea).join('\n');
   }
   const devol = pagas.length ? `\n\nSi por este cambio prefiere que le devolvamos su dinero, con gusto lo hacemos: solo respóndame este mensaje.` : '';
-  return `Hola ${primerNombre(x.d.nombre)}, le saluda Víctor Manuel Patiño, tesorero de la Corporación Artística y Cultural Brilla y Canta. Le escribo para informarle que, evaluada la situación y en aras de la responsabilidad con todos ustedes, tomamos la decisión de aplazar el sorteo de la Gran Rifa de $3.000.000: ya no será el 19 de diciembre, sino el *sábado ${DATOS.fechaSorteoTexto || '30 de enero de 2027'}*, con la Lotería de Boyacá.\n\n` + cuerpo + devol +
+  return `Hola ${primerNombre(x.d.nombre)}, le saluda Víctor Manuel Patiño. La Corporación Artística y Cultural Brilla y Canta, le informa que, evaluada la situación y en aras de la responsabilidad con todos ustedes, tomamos la decisión de aplazar el sorteo de la Gran Rifa de $3.000.000: ya no será el 19 de diciembre, sino el *sábado ${DATOS.fechaSorteoTexto || '30 de enero de 2027'}*, con la Lotería de Boyacá.\n\n` + cuerpo + devol +
     `\n\nLe agradezco me confirme que recibió este mensaje. ¡Gracias por su apoyo y su comprensión!`;
 }
 function pintarAplazo() {
