@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#0a1a4f">
 
 <meta property="og:title" content="Brilla & Canta · Gran Rifa $3.000.000 en efectivo">
-<meta property="og:description" content="Ayúdanos a que más niños y jóvenes tengan un escenario. Boleta $20.000 · Juega el 19 de diciembre con la Lotería de Boyacá.">
+<meta property="og:description" content="Ayúdanos a que más niños y jóvenes tengan un escenario. Boleta $20.000 · Juega el 30 de enero de 2027 con la Lotería de Boyacá.">
 <meta property="og:image" content="img/boleta.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -240,7 +240,8 @@ footer b{color:#dfe6ff}
     <div class="tarjeta-rifa">
       <img src="img/boleta.jpg" alt="Boleta de la Gran Rifa de $3.000.000 en efectivo, valor $20.000">
       <div class="cuenta" id="cuenta" aria-label="Tiempo para el sorteo"></div>
-      <p style="text-align:center;margin:.6em 0 0;font-size:.9rem;color:var(--gris)">Juega el <b>19 de diciembre de 2026</b> con la Lotería de Boyacá</p>
+      <p style="text-align:center;margin:.6em 0 0;font-size:.9rem;color:var(--gris)">Juega el <b>sábado 30 de enero de 2027</b> con la Lotería de Boyacá</p>
+      <p style="text-align:center;margin:.4em 0 0;font-size:.85rem;color:var(--gris)">📢 El sorteo se aplazó: pasó del 19 de diciembre de 2026 al 30 de enero de 2027. Todas las boletas siguen válidas con los mismos números.</p>
     </div>
   </div>
   <div class="envoltura" style="padding-top:0;padding-bottom:56px;display:block">
@@ -359,7 +360,7 @@ footer b{color:#dfe6ff}
 <section class="rifa" id="rifa"><div class="envoltura">
   <span class="etiqueta">Gran Rifa</span>
   <h2>$3.000.000 en efectivo con una boleta de $20.000</h2>
-  <p class="lead">Cada boleta trae <b>dos números</b> de tres cifras. Si cualquiera de los dos coincide con las tres últimas cifras del premio mayor de la <b>Lotería de Boyacá del 19 de diciembre de 2026</b>, ganas.</p>
+  <p class="lead">Cada boleta trae <b>dos números</b> de tres cifras. Si cualquiera de los dos coincide con las tres últimas cifras del premio mayor de la <b>Lotería de Boyacá del 30 de enero de 2027</b>, ganas.</p>
 
   <div class="pasos">
     <div class="paso"><b>1</b><h3>Elige y aparta</h3>Toca un número libre y escribe tu nombre y celular. Queda apartado a tu nombre.</div>
@@ -447,7 +448,7 @@ footer b{color:#dfe6ff}
   </form>
 </div>
 
-<script src="datos.js?v=20261208"></script>
+<script src="datos.js?v=20270130"></script>
 <script type="module">
 import { leer, actualizar, aleatorio, local, TS } from './js/rest.js';
 import { p3, par } from './js/boleta.js';
@@ -459,7 +460,7 @@ const $ = (s) => document.querySelector(s);
 
 // ---------- cuenta regresiva ----------
 (function () {
-  const meta = new Date('2026-12-19T22:40:00-05:00');
+  const meta = new Date((DATOS.fechaSorteo || '2027-01-30') + 'T22:40:00-05:00');
   const el = $('#cuenta');
   function pinta() {
     let s = Math.max(0, (meta - new Date()) / 1000);

@@ -46,7 +46,7 @@ ol{padding-left:20px;margin:.4em 0}
 <div class="barra"><img src="img/logo_bc.webp" alt=""><a href="index.html">Brilla &amp; Canta · Gran Rifa</a></div>
 <main id="app"><p>Cargando tu boleta…</p></main>
 
-<script src="datos.js?v=20261208"></script>
+<script src="datos.js?v=20270130"></script>
 <script type="module">
 import { leer, guardar, actualizar, local, TS, conReintentos } from './js/rest.js';
 import { p3, par, dibujarBoleta, descargarCanvas, codigoDe } from './js/boleta.js';
@@ -85,11 +85,12 @@ function pintar(r, pagada) {
   app.innerHTML = `
     ${q.get('nueva') && !pagada ? '<h1>¡Listo! Tu boleta quedó apartada 🎉</h1>' : `<h1>Tu boleta ${id} y ${p3(par(n))}</h1>`}
     <p><span class="estado ${pagada ? 'pago' : 'debe'}">${pagada ? '✔ PAGÓ: ya participas en el sorteo' : '● DEBE: pendiente de pago'}</span></p>
+    ${DATOS.aplazadaDe ? `<p class="tarjeta" style="margin:10px 0;padding:12px 14px">📢 <b>El sorteo se aplazó</b> al <b>sábado ${esc(DATOS.fechaSorteoTexto)}</b> con la Lotería de Boyacá. Tu boleta sigue siendo válida con los mismos números; esta es tu boleta actualizada con la nueva fecha.</p>` : ''}
     <canvas id="lienzo" aria-label="Boleta digital"></canvas>
     <div class="fila"><button class="btn ${pagada ? 'btn-oro' : 'btn-borde'}" id="descargar">⬇ Descargar boleta${pagada ? '' : ' (DEBE)'}</button>${pagada ? '' : `<a class="btn btn-oro" href="#comprobante" style="text-decoration:none">💳 ${r.tc ? 'Subir otro comprobante' : '¿Ya pagaste? Sube aquí tu comprobante'} ↓</a>`}</div>
     ${pagada ? `
       <div class="tarjeta"><h2>¡Gracias por apoyar a Brilla &amp; Canta!</h2>
-      <p>Tu pago fue confirmado. Juegas el <b>19 de diciembre de 2026</b> con la <b>Lotería de Boyacá</b>: ganas los <b>$3.000.000</b> si cualquiera de tus dos números coincide con las tres últimas cifras del premio mayor.</p>
+      <p>Tu pago fue confirmado. Juegas el <b>sábado ${esc(DATOS.fechaSorteoTexto || '30 de enero de 2027')}</b> con la <b>Lotería de Boyacá</b>: ganas los <b>$3.000.000</b> si cualquiera de tus dos números coincide con las tres últimas cifras del premio mayor.</p>
       <p class="gris">Código de tu boleta: <b>${codigoDe(n, k)}</b></p></div>` : `
       <div class="tarjeta" id="comprobante" style="scroll-margin-top:12px"><h2>Cómo pagar y subir el comprobante</h2>
         <ol><li>Abre la app de tu banco o Nequi y elige <b>Bre-B</b> (o «enviar con llave»).</li>

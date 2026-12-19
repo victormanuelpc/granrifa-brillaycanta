@@ -222,7 +222,7 @@ td select{padding:4px 6px}
 </section>
 </main>
 
-<script src="datos.js?v=20261208"></script>
+<script src="datos.js?v=20270130"></script>
 <script>
 // ---------- Importar contactos (CSV de Google Contacts u otro CSV con nombre y celular) ----------
 // Todo se procesa en este navegador: los contactos NUNCA se suben a internet.
@@ -340,10 +340,10 @@ const CFG0 = {
        '¡Hola {nombre}! Qué gusto saludarle. Habla {yo}. ¿Cómo está la familia?',
        'Hola, {nombre}. Un cordial saludo de {yo}. Espero que esté muy bien. ¿Cómo le ha ido?',
        'Hola {nombre}, le escribe {yo}. Me acordé de usted y quise saludarle. ¿Cómo ha estado?'],
-  segTu: '¡Qué bueno saber de ti! Te cuento en qué ando: con la Corporación Artística y Cultural Brilla y Canta organizamos el Festival de la Canción Brilla & Canta, que les da un escenario a niños y jóvenes cantantes de la región. Ahora tenemos una rifa de $3.000.000 en efectivo para seguir apoyándolos (boleta de $20.000, juega el 19 de diciembre con la Lotería de Boyacá). Aquí está nuestra historia y puedes escoger tu número: {enlace}\nSi puedes apoyarnos con una boleta o compartiéndolo, te lo agradezco mucho.',
-  segUsted: '¡Qué bueno saber de usted! Le cuento en qué ando: con la Corporación Artística y Cultural Brilla y Canta organizamos el Festival de la Canción Brilla & Canta, que les da un escenario a niños y jóvenes cantantes de la región. Ahora tenemos una rifa de $3.000.000 en efectivo para seguir apoyándolos (boleta de $20.000, juega el 19 de diciembre con la Lotería de Boyacá). Aquí está nuestra historia y puede escoger su número: {enlace}\nSi puede apoyarnos con una boleta o compartiéndolo, se lo agradezco mucho.',
-  recTu: 'Hola {nombre}, ¿cómo vas? Paso a recordarte la rifa de Brilla & Canta: $3.000.000 en efectivo con una boleta de $20.000, y juega el 19 de diciembre ({dias}). Todavía hay números libres; puedes escoger el tuyo aquí: {enlace}#rifa\nY si esta vez no puedes, no hay problema: también nos ayudas mucho compartiéndolo. ¡Gracias!',
-  recUsted: 'Hola {nombre}, ¿cómo le va? Paso a recordarle la rifa de Brilla & Canta: $3.000.000 en efectivo con una boleta de $20.000, y juega el 19 de diciembre ({dias}). Todavía hay números libres; puede escoger el suyo aquí: {enlace}#rifa\nY si esta vez no puede, no hay problema: también nos ayuda mucho compartiéndolo. ¡Gracias!',
+  segTu: '¡Qué bueno saber de ti! Te cuento en qué ando: con la Corporación Artística y Cultural Brilla y Canta organizamos el Festival de la Canción Brilla & Canta, que les da un escenario a niños y jóvenes cantantes de la región. Ahora tenemos una rifa de $3.000.000 en efectivo para seguir apoyándolos (boleta de $20.000, juega el sábado 30 de enero de 2027 con la Lotería de Boyacá). Aquí está nuestra historia y puedes escoger tu número: {enlace}\nSi puedes apoyarnos con una boleta o compartiéndolo, te lo agradezco mucho.',
+  segUsted: '¡Qué bueno saber de usted! Le cuento en qué ando: con la Corporación Artística y Cultural Brilla y Canta organizamos el Festival de la Canción Brilla & Canta, que les da un escenario a niños y jóvenes cantantes de la región. Ahora tenemos una rifa de $3.000.000 en efectivo para seguir apoyándolos (boleta de $20.000, juega el sábado 30 de enero de 2027 con la Lotería de Boyacá). Aquí está nuestra historia y puede escoger su número: {enlace}\nSi puede apoyarnos con una boleta o compartiéndolo, se lo agradezco mucho.',
+  recTu: 'Hola {nombre}, ¿cómo vas? Paso a recordarte la rifa de Brilla & Canta: $3.000.000 en efectivo con una boleta de $20.000, y juega el sábado 30 de enero de 2027 ({dias}). Todavía hay números libres; puedes escoger el tuyo aquí: {enlace}#rifa\nY si esta vez no puedes, no hay problema: también nos ayudas mucho compartiéndolo. ¡Gracias!',
+  recUsted: 'Hola {nombre}, ¿cómo le va? Paso a recordarle la rifa de Brilla & Canta: $3.000.000 en efectivo con una boleta de $20.000, y juega el sábado 30 de enero de 2027 ({dias}). Todavía hay números libres; puede escoger el suyo aquí: {enlace}#rifa\nY si esta vez no puede, no hay problema: también nos ayuda mucho compartiéndolo. ¡Gracias!',
   cupo: null, gastos: [],
   limite: 40, pausa: 25, abrir: /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'movil' : 'web', rot: 0, respaldo: 0
 };
@@ -353,6 +353,8 @@ let guardaOK = true;
 try { const s = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (s) { E = s.e || {}; CFG = {...CFG0, ...(s.c || {})}; } localStorage.setItem(CLAVE + '_t', '1'); }
 catch (e) { guardaOK = false; }
 if (!guardaOK) document.getElementById('aviso-storage').classList.remove('oculto');
+// el sorteo se aplazó: los mensajes guardados con la fecha vieja se actualizan solos
+['segTu', 'segUsted', 'recTu', 'recUsted'].forEach((k) => { if (typeof CFG[k] === 'string') CFG[k] = CFG[k].replace(/(el )?(sábado )?19 de diciembre( de 2026)?/g, (m, el) => (el ? 'el ' : '') + 'sábado 30 de enero de 2027'); });
 function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify({ e: E, c: CFG })); } catch (e) { document.getElementById('aviso-storage').classList.remove('oculto'); } pintarStats(); }
 
 const $ = (s) => document.querySelector(s);
@@ -498,7 +500,7 @@ $('#l-masivo-si').addEventListener('click', () => { const g = $('#l-masivo-grupo
 $('#l-masivo-pend').addEventListener('click', () => masivo((x) => { delete x.d; delete x.g; }, 'Volver a «Sin revisar»'));
 
 // ---------- Mensajes ----------
-function diasSorteo() { const f = new Date((DATOS.fechaSorteo || '2026-12-19') + 'T00:00:00'); return Math.round((f - hoyIni()) / 86400000); }
+function diasSorteo() { const f = new Date((DATOS.fechaSorteo || '2027-01-30') + 'T00:00:00'); return Math.round((f - hoyIni()) / 86400000); }
 function textoDias() { const d = diasSorteo(); return d > 1 ? `faltan ${d} días` : d === 1 ? 'es mañana' : d === 0 ? 'es hoy' : 'ya se jugó'; }
 function rellenar(t, nombre) { let s = t.replace(/\{dias\}/g, textoDias()).replace(/\{yo\}/g, FIRMA).replace(/\{enlace\}/g, ENLACE).replace(/\{nombre\}/g, nombre || '');
   if (!nombre) s = s.replace(/\s+,/g, ',').replace(/,\s*\./g, '.').replace(/(Hola|Buenas|Qué más|Hola,)\s*,/gi, '$1,').replace(/¡(\w[^!]*?)\s+!/g, '¡$1!').replace(/\s{2,}/g, ' ').replace(/,\s*\?/g, '?').replace(/,!/g, '!').replace(/\s+([!?.,])/g, '$1');

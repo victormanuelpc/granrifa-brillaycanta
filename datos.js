@@ -2,8 +2,13 @@
 window.DATOS = {
   valor: 20000,
   // Fecha del sorteo y desde cuándo el panel avisa que hay que recordar a los que deben
-  fechaSorteo: '2026-12-19',
-  recordarDesde: '2026-12-14',
+  fechaSorteo: '2027-01-30',
+  fechaSorteoTexto: '30 de enero de 2027',
+  recordarDesde: '2027-01-25',
+  // Fecha original (el sorteo se aplazó): activa el aviso de aplazamiento en la página y en el panel
+  aplazadaDe: '19 de diciembre de 2026',
+  // las boletas DEBE/PAGÓ guardadas en las carpetas antes de esta fecha se vuelven a generar con la fecha nueva
+  boletasDesde: '2026-12-19T00:00:00-05:00',
   // WhatsApp que recibe todos los mensajes (57 + celular, sin espacios)
   whatsapp: '573044854292',
   // Llave Bre-B para pagos y donaciones
