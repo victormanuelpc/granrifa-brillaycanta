@@ -84,6 +84,8 @@ const ORIGEN = { web: 'Página', victor: 'Víctor', pedro: 'Pedro' };
 function aleatorio(n = 24) { const a = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'; const b = new Uint32Array(n); crypto.getRandomValues(b); return Array.from(b, (x) => a[x % a.length]).join(''); }
 function aviso(t) { const a = $('#aviso'); a.textContent = t; a.style.display = 'block'; clearTimeout(aviso.t); aviso.t = setTimeout(() => (a.style.display = 'none'), 3000); }
 const quien = () => { try { return localStorage.getItem('rifaQuien') || ''; } catch (e) { return ''; } };
+// celular válido: 10 dígitos que empiezan por 3 (Colombia) o + con indicativo; devuelve null si no sirve
+const celularLimpio = (t) => { const s = String(t || '').trim(), d = s.replace(/\D/g, ''); if (d.length === 10 && d[0] === '3') return d; if (d.length === 12 && d.startsWith('573')) return d.slice(2); if (s.startsWith('+') && d.length >= 8 && d.length <= 15) return '+' + d; return null; };
 const telWa = (cel) => { const d = String(cel || '').replace(/\D/g, ''); return d.length === 10 ? '57' + d : d; };
 
 let U = null, ESTADO = {}, RES = {}, filtro = 'revisar', busca = '';
@@ -292,6 +294,7 @@ function pintar() {
         ${x.d.tc ? '<button class="btn gris" data-a="ver">Ver comprobante</button><button class="btn rojo" data-a="rechazar">✕ Rechazar comprobante</button>' : ''}
         ${x.est.e === 'debe' ? '<button class="btn verde" data-a="confirmar">✔ Confirmar pago</button>' : '<button class="btn gris" data-a="adebe">Volver a DEBE</button>'}
         <button class="btn wa" data-a="wa">WhatsApp</button>
+        <button class="btn gris" data-a="editar" title="Corregir nombre, celular o dirección del comprador">✏️ Editar datos</button>
         <button class="btn gris" data-a="enlace" title="Copia el enlace personal de esta boleta (con la llave y el botón para subir el comprobante)">🔗 Copiar enlace</button>
         <button class="btn gris" data-a="boleta">Boleta</button>
         <button class="btn rojo" data-a="anular">Anular</button>
@@ -342,6 +345,22 @@ async function accion(e) {
         ? `¡Hola ${d.nombre}! 🎉 Confirmamos tu pago de la boleta ${id} y ${p3(par(n))} de la Gran Rifa Brilla & Canta. Ya participas el sábado ${DATOS.fechaSorteoTexto || '30 de enero de 2027'} con la Lotería de Boyacá. Descarga tu boleta aquí: ${enlaceDe(id, k)}  ¡Gracias por apoyar a nuestros niños y jóvenes!`
         : `Hola ${d.nombre}, te escribimos de Brilla & Canta. Tienes apartada la boleta ${id} y ${p3(par(n))} (valor ${pesos(VALOR)}). Puedes pagar con la llave Bre-B ${DATOS.llaveDonaciones} y subir el comprobante (pantallazo o PDF del banco) aquí: ${enlacePago(id, k)}`;
       window.open('https://wa.me/' + telWa(d.celular) + '?text=' + encodeURIComponent(txt), '_blank');
+    } else if (a === 'editar') {
+      abrirModal(`<h2>✏️ Editar datos · boleta ${id} y ${p3(par(n))}</h2>
+        <label class="peq">Nombre<input id="ed-nom" value="${esc(d.nombre || '')}" style="width:100%;margin:4px 0 10px"></label>
+        <label class="peq">Celular<input id="ed-cel" inputmode="tel" value="${esc(d.celular || '')}" style="width:100%;margin:4px 0 10px"></label>
+        <label class="peq">Dirección (opcional)<input id="ed-dir" value="${esc(d.direccion || '')}" style="width:100%;margin:4px 0 10px"></label>
+        <p class="peq" id="ed-info">Al guardar, la boleta digital y la de su carpeta salen con los datos nuevos.</p>
+        <p style="display:flex;gap:8px"><button class="btn azul" id="ed-ok">Guardar</button><button class="btn gris" id="m-cerrar">Cancelar</button></p>`);
+      $('#m-cerrar').onclick = cerrarModal;
+      $('#ed-ok').onclick = async () => {
+        const nom = $('#ed-nom').value.trim().replace(/\s+/g, ' '), cel = celularLimpio($('#ed-cel').value), dir = $('#ed-dir').value.trim().slice(0, 100);
+        if (nom.length < 3 || nom.length > 60) { $('#ed-info').textContent = 'Escriba el nombre (de 3 a 60 letras).'; return; }
+        if (!cel) { $('#ed-info').textContent = 'El celular debe tener 10 dígitos (ej. 3046315801) o empezar por + si es de otro país.'; return; }
+        const up = { [`reservas/${id}/${k}/nombre`]: nom, [`reservas/${id}/${k}/celular`]: cel, [`reservas/${id}/${k}/te`]: Date.now() };
+        up[`reservas/${id}/${k}/direccion`] = dir || null;
+        try { await fb.update(r('rifa'), up); cerrarModal(); aviso('✔ Datos de la boleta ' + id + ' actualizados.'); } catch (err) { $('#ed-info').textContent = esPermiso(err) ? 'Sin permiso.' : 'No se pudo guardar: sin conexión.'; }
+      };
     } else if (a === 'enlace') {
       const u = ESTADO[id] && ESTADO[id].e === 'pago' ? enlaceDe(id, k) : enlacePago(id, k);
       try { await navigator.clipboard.writeText(u); aviso('🔗 Enlace de la boleta ' + id + ' copiado. Péguelo en el chat de WhatsApp.'); } catch (e) { prompt('Copie este enlace:', u); }
@@ -573,7 +592,8 @@ async function elegirCarpeta() {
 function programarCarpeta(ms = 2500) { clearTimeout(tCarpeta); if (CARPETA && PERMISO === 'granted') tCarpeta = setTimeout(() => sincronizarCarpeta(false), ms); }
 // boletas DEBE/PAGÓ guardadas antes del cambio de fecha: se vuelven a generar con la fecha nueva (se reemplazan)
 const BOLETAS_DESDE = DATOS.boletasDesde ? Date.parse(DATOS.boletasDesde) : 0;
-async function viejaBoleta(dir, nombre) { if (!BOLETAS_DESDE) return false; try { const f = await (await dir.getFileHandle(nombre)).getFile(); return f.lastModified < BOLETAS_DESDE; } catch (e) { return false; } }
+// también se rehacen si los datos del comprador se corrigieron (te = fecha de la corrección)
+async function viejaBoleta(dir, nombre, te) { const corte = Math.max(BOLETAS_DESDE || 0, +te || 0); if (!corte) return false; try { const f = await (await dir.getFileHandle(nombre)).getFile(); return f.lastModified < corte; } catch (e) { return false; } }
 async function existe(dir, nombre) { try { await dir.getFileHandle(nombre); return true; } catch (e) { return false; } }
 async function sincronizarCarpeta(manual) {
   if (!CARPETA || PERMISO !== 'granted' || ocupado || !RES_L) return;
@@ -621,7 +641,7 @@ async function sincronizarCarpeta(manual) {
           const fc = await dir.getFileHandle(a.nombre + '.' + c.ext, { create: true }); const wc = await fc.createWritable(); await wc.write(c.blob); await wc.close();
           nuevas++; continue;
         }
-        if (await existe(dir, a.nombre) && !(await viejaBoleta(dir, a.nombre))) continue;
+        if (await existe(dir, a.nombre) && !(await viejaBoleta(dir, a.nombre, b.x.d && b.x.d.te))) continue;
         const blob = await imagenBoleta(b.x, a.pagada);
         const fh = await dir.getFileHandle(a.nombre, { create: true }); const w = await fh.createWritable(); await w.write(blob); await w.close();
         nuevas++;

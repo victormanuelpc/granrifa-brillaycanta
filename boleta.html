@@ -106,6 +106,10 @@ function pintar(r, pagada) {
         <p class="gris">Cuando confirmemos el pago, vuelve a este mismo enlace: tu boleta cambiará a <b style="color:var(--verde)">PAGÓ</b>. Recuerda: boleta sin cancelar no entra en sorteo.</p>
         <div class="fila"><a class="btn btn-wa" target="_blank" rel="noopener" href="${wa(`Hola, aparté la boleta ${id} y ${p3(par(n))} a nombre de ${r.nombre}. ${r.tc ? 'Ya subí el comprobante.' : ''} Mi enlace: ${enlace}`)}">Avisar por WhatsApp</a></div>
       </div>`}
+    <details class="tarjeta" id="cel-box" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">✏️ ¿Tu número de celular quedó mal escrito? Corrígelo aquí</summary>
+      <p class="gris" style="margin:10px 0 6px">Es el número al que te avisamos si ganas. Número actual: <b id="cel-actual">${esc(r.celular || '')}</b></p>
+      <div class="fila"><input id="cel-nuevo" type="tel" inputmode="tel" value="${esc(r.celular || '')}" placeholder="Ej. 3046315801" style="font:inherit;font-size:1.1rem;padding:10px 12px;border:1px solid var(--borde);border-radius:12px;max-width:220px"><button class="btn btn-azul" id="cel-guardar">Guardar mi número</button></div>
+      <p id="cel-estado" class="gris"></p></details>
     <div class="guardar">📌 <b>Guarda este enlace</b>: es la llave de tu boleta. Te lo enviamos también por WhatsApp.<br>
       <button class="btn btn-borde" id="copiar-enlace" style="margin-top:8px;padding:9px 16px">Copiar enlace</button></div>
     <p style="margin-top:24px"><a href="index.html">← Volver a la página de la rifa</a></p>`;
@@ -113,6 +117,21 @@ function pintar(r, pagada) {
   dibujarBoleta($('#lienzo'), { n, nombre: r.nombre, celular: r.celular, k, pagada });
   $('#descargar').onclick = () => descargarCanvas($('#lienzo'), nombreArchivo);
   $('#copiar-enlace').onclick = (e) => copiar(enlace, e.target);
+  $('#cel-guardar').onclick = async () => {
+    const t = $('#cel-nuevo').value.trim(), dd = t.replace(/\D/g, '');
+    const cel = dd.length === 10 && dd[0] === '3' ? dd : (dd.length === 12 && dd.startsWith('573')) ? dd.slice(2) : (t.startsWith('+') && dd.length >= 8 && dd.length <= 15) ? '+' + dd : null;
+    const est = $('#cel-estado');
+    if (!cel) { est.innerHTML = '<span class="err">Escribe tu celular de 10 dígitos, por ejemplo 3046315801.</span>'; return; }
+    if (cel === r.celular) { est.innerHTML = 'Ese ya es el número guardado.'; return; }
+    est.textContent = 'Guardando…';
+    try {
+      await conReintentos(() => guardar(`rifa/reservas/${id}/${k}/celular`, cel));
+      await conReintentos(() => guardar(`rifa/reservas/${id}/${k}/te`, TS));
+      r.celular = cel; $('#cel-actual').textContent = cel;
+      dibujarBoleta($('#lienzo'), { n, nombre: r.nombre, celular: cel, k, pagada });
+      est.innerHTML = '<span class="ok">✔ ¡Listo! Tu número quedó corregido.</span> Tu boleta ya muestra el número nuevo.';
+    } catch (e) { est.innerHTML = '<span class="err">No se pudo guardar. Revisa tu conexión e intenta de nuevo.</span>'; }
+  };
   if (!pagada) {
     $('#copiar').onclick = (e) => copiar(DATOS.llaveDonaciones, e.target);
     $('#subir').onclick = () => $('#comp').click();
