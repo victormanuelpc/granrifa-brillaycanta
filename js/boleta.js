@@ -20,6 +20,11 @@ export async function dibujarBoleta(canvas, d) {
   canvas.width = 1280; canvas.height = 540;
   const c = canvas.getContext('2d');
   c.drawImage(img, 0, 0, 1280, 540);
+  // la boleta impresa trae la fecha original: se tapa esa franja con la fecha vigente del sorteo
+  const fechaTxt = ((window.DATOS && DATOS.fechaSorteoTexto) || '30 de enero de 2027').toUpperCase();
+  c.save(); c.fillStyle = 'rgb(151,216,253)'; c.fillRect(302, 364, 944, 48); c.fillStyle = '#10379a'; c.font = '900 34px Arial, Helvetica, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'center';
+  { const tF = `JUEGA EL DÍA ${fechaTxt} CON LA LOTERÍA DE BOYACÁ`; const wF = c.measureText(tF).width; c.translate(774, 389); if (wF > 900) c.scale(900 / wF, 1); c.fillText(tF, 0, 0); }
+  c.restore();
   const rojo = '#d61622', azul = '#103496';
   const n1 = p3(d.n), n2 = p3(par(d.n));
   c.textBaseline = 'top';
