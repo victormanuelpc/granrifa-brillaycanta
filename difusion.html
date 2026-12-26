@@ -353,6 +353,12 @@ let guardaOK = true;
 try { const s = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (s) { E = s.e || {}; CFG = {...CFG0, ...(s.c || {})}; } localStorage.setItem(CLAVE + '_t', '1'); }
 catch (e) { guardaOK = false; }
 if (!guardaOK) document.getElementById('aviso-storage').classList.remove('oculto');
+// mensaje de Navidad y Año Nuevo para la pestaña 5 (reemplaza una sola vez el recordatorio guardado)
+const REC_NAV = {
+  tu: '¡Hola {nombre}! 🎄 Desde la Corporación Artística y Cultural Brilla y Canta te deseamos una feliz Navidad y un 2027 lleno de salud, alegría y bendiciones para ti y tu familia. Gracias por acompañarnos este año. ✨\n\nTe cuento que el sorteo de nuestra Gran Rifa de $3.000.000 se aplazó para el *sábado 30 de enero de 2027*, con la Lotería de Boyacá. Si quieres darte un regalo de Reyes y apoyar a nuestros niños y jóvenes cantantes, todavía hay números libres: {enlace}#rifa\n\n¡Un abrazo grande! {yo}',
+  usted: '¡Hola {nombre}! 🎄 Desde la Corporación Artística y Cultural Brilla y Canta le deseamos una feliz Navidad y un 2027 lleno de salud, alegría y bendiciones para usted y su familia. Gracias por acompañarnos este año. ✨\n\nLe cuento que el sorteo de nuestra Gran Rifa de $3.000.000 se aplazó para el *sábado 30 de enero de 2027*, con la Lotería de Boyacá. Si quiere darse un regalo de Reyes y apoyar a nuestros niños y jóvenes cantantes, todavía hay números libres: {enlace}#rifa\n\n¡Un abrazo grande! {yo}' };
+CFG0.recTu = REC_NAV.tu; CFG0.recUsted = REC_NAV.usted;
+if (CFG.recVer !== 'navidad2026') { CFG.recTu = REC_NAV.tu; CFG.recUsted = REC_NAV.usted; CFG.recVer = 'navidad2026'; try { localStorage.setItem(CLAVE, JSON.stringify({ e: E, c: CFG })); } catch (e) {} }
 // el sorteo se aplazó: los mensajes guardados con la fecha vieja se actualizan solos
 ['segTu', 'segUsted', 'recTu', 'recUsted'].forEach((k) => { if (typeof CFG[k] === 'string') CFG[k] = CFG[k].replace(/(el )?(sábado )?19 de diciembre( de 2026)?/g, (m, el) => (el ? 'el ' : '') + 'sábado 30 de enero de 2027'); });
 function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify({ e: E, c: CFG })); } catch (e) { document.getElementById('aviso-storage').classList.remove('oculto'); } pintarStats(); }
