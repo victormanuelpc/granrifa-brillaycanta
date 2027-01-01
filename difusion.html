@@ -184,7 +184,7 @@ td select{padding:4px 6px}
 
 <!-- POSTAL DE AÑO NUEVO -->
 <section class="panel" id="p-postal">
-  <p class="ayuda">Empiece por quienes <b>ya le respondieron</b>, hayan comprado o no: escribirles no gasta cupo. Para usar los chats nuevos que le queden, cambie a <b>No me han respondido</b>: ahí salen los que marcó con «Sí» o ya saludó, y cada envío gasta 1. Toque <b>Enviar postal</b>: se abre WhatsApp con el mensaje escrito y usted presiona enviar. A quien no ha comprado, el mensaje también lo invita a la rifa; a quien ya compró o dijo que no, solo le lleva la postal. Si alguien en realidad nunca le contestó, toque <b>No me ha respondido</b> y pasa a la otra lista.</p>
+  <p class="ayuda">Empiece por quienes <b>ya le respondieron</b>, hayan comprado o no: escribirles no gasta cupo. Para usar los chats nuevos que le queden, cambie a <b>No me han respondido</b>: ahí salen los que marcó con «Sí» o ya saludó, y cada envío gasta 1. Toque <b>Enviar postal</b>: se abre WhatsApp con el mensaje escrito y usted presiona enviar. A quien ya apartó o compró, le agradece y le recuerda su boleta y la fecha del sorteo; a los demás, los invita a la rifa (menos a quien dijo que no, que solo recibe la postal). Si alguien en realidad nunca le contestó, toque <b>No me ha respondido</b> y pasa a la otra lista.</p>
   <div class="card">
     <div class="contador" id="n-cuenta"></div>
     <div class="fila" style="margin-top:10px">
@@ -667,8 +667,14 @@ const POSTAL_USTED = '¡Hola {nombre}! 🎆 Le preparé una postal para recibir 
 // quienes no han apoyado (y no dijeron que no) reciben además la invitación a la rifa
 const INVITA_TU = '\n\nY si quieres apoyar a los niños y jóvenes cantantes de Brilla & Canta, todavía hay números libres para nuestra Gran Rifa de $3.000.000 (boleta de $20.000, juega el sábado 30 de enero de 2027). Escoge el tuyo aquí: {enlace}#rifa';
 const INVITA_USTED = '\n\nY si quiere apoyar a los niños y jóvenes cantantes de Brilla & Canta, todavía hay números libres para nuestra Gran Rifa de $3.000.000 (boleta de $20.000, juega el sábado 30 de enero de 2027). Escoja el suyo aquí: {enlace}#rifa';
+// quienes ya apoyaron: agradecimiento, sus boletas (con los dos números) y la fecha del sorteo
+const numsBoleta = (b) => { const n = +b, p = n <= 475 ? 975 - n : 1475 - n; return `*${String(n).padStart(3, '0')} y ${String(p).padStart(3, '0')}*`; };
+const gracias = (c, u) => { const bs = (apartado(c) || []).map((x) => x.b).filter((b, i, l) => l.indexOf(b) === i).sort().map(numsBoleta), v = bs.length > 1;
+  const lista = v ? bs.slice(0, -1).join(', ') + ' y la ' + bs[bs.length - 1] : bs[0];
+  const g = `\n\nGracias de corazón por apoyar a los niños y jóvenes cantantes de Brilla & Canta. `;
+  return g + (bs.length ? `${u ? 'Le' : 'Te'} recuerdo que ${u ? 'tiene' : 'tienes'} ${v ? 'las boletas' : 'la boleta'} ${lista}, y que el` : 'El') + ` sorteo de la Gran Rifa es el *sábado 30 de enero de 2027*, con la Lotería de Boyacá. ¡Mucha suerte!`; };
 const textoPostal = (c) => { const u = usaUsted(c), inv = !apoyo(c) && !(E[c.id] || {}).ni, firma = '\n\nUn abrazo grande, {yo}';
-  return rellenar((u ? POSTAL_USTED : POSTAL_TU).replace(' Un abrazo grande, {yo}', '') + (inv ? (u ? INVITA_USTED : INVITA_TU) : '') + firma, nombreDe(c)); };
+  return rellenar((u ? POSTAL_USTED : POSTAL_TU).replace(' Un abrazo grande, {yo}', '') + (apoyo(c) ? gracias(c, u) : inv ? (u ? INVITA_USTED : INVITA_TU) : '') + firma, nombreDe(c)); };
 // respondió: marcado como tal, o recibió la invitación (se envía al responder), o le compró a usted
 const respondio = (c) => { const x = E[c.id] || {}; return c.v && !x.nr && !x.sinwa && !!(x.r || x.s2 || deQuien(c) === 'yo'); };
 const gastaCupo = (c) => { const x = E[c.id] || {}; return c.v && !x.sinwa && !x.ni && x.d !== 'no' && !respondio(c) && !!(x.d === 'si' || x.s1); };
