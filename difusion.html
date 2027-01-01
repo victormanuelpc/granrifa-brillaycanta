@@ -184,7 +184,7 @@ td select{padding:4px 6px}
 
 <!-- POSTAL DE AÑO NUEVO -->
 <section class="panel" id="p-postal">
-  <p class="ayuda">Empiece por quienes <b>ya le respondieron</b>, hayan comprado o no: escribirles no gasta cupo. Para usar los chats nuevos que le queden, cambie a <b>No me han respondido</b>: ahí salen los que marcó con «Sí» o ya saludó, y cada envío gasta 1. Toque <b>Enviar postal</b>: se abre WhatsApp con el mensaje escrito y usted presiona enviar. Este mensaje no habla de la rifa. Si alguien en realidad nunca le contestó, toque <b>No me ha respondido</b> y pasa a la otra lista.</p>
+  <p class="ayuda">Empiece por quienes <b>ya le respondieron</b>, hayan comprado o no: escribirles no gasta cupo. Para usar los chats nuevos que le queden, cambie a <b>No me han respondido</b>: ahí salen los que marcó con «Sí» o ya saludó, y cada envío gasta 1. Toque <b>Enviar postal</b>: se abre WhatsApp con el mensaje escrito y usted presiona enviar. A quien no ha comprado, el mensaje también lo invita a la rifa; a quien ya compró o dijo que no, solo le lleva la postal. Si alguien en realidad nunca le contestó, toque <b>No me ha respondido</b> y pasa a la otra lista.</p>
   <div class="card">
     <div class="contador" id="n-cuenta"></div>
     <div class="fila" style="margin-top:10px">
@@ -661,9 +661,14 @@ $('#c-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[
   guardar(); pintarRecordar(); });
 
 // ---------- Postal de Año Nuevo (solo a quienes ya respondieron) ----------
-const POSTAL = 'https://claude.ai/artifact/Htwgm5cGFvyN8SJRBoMTnm';
+const POSTAL = ENLACE + 'postal.html';
 const POSTAL_TU = '¡Hola {nombre}! 🎆 Te preparé una postal para recibir el 2027. Ábrela y toca START: ' + POSTAL + '\n\nQue el año nuevo te traiga salud, alegría y muchas bendiciones para ti y tu familia. Un abrazo grande, {yo}';
 const POSTAL_USTED = '¡Hola {nombre}! 🎆 Le preparé una postal para recibir el 2027. Ábrala y toque START: ' + POSTAL + '\n\nQue el año nuevo le traiga salud, alegría y muchas bendiciones para usted y su familia. Un abrazo grande, {yo}';
+// quienes no han apoyado (y no dijeron que no) reciben además la invitación a la rifa
+const INVITA_TU = '\n\nY si quieres apoyar a los niños y jóvenes cantantes de Brilla & Canta, todavía hay números libres para nuestra Gran Rifa de $3.000.000 (boleta de $20.000, juega el sábado 30 de enero de 2027). Escoge el tuyo aquí: {enlace}#rifa';
+const INVITA_USTED = '\n\nY si quiere apoyar a los niños y jóvenes cantantes de Brilla & Canta, todavía hay números libres para nuestra Gran Rifa de $3.000.000 (boleta de $20.000, juega el sábado 30 de enero de 2027). Escoja el suyo aquí: {enlace}#rifa';
+const textoPostal = (c) => { const u = usaUsted(c), inv = !apoyo(c) && !(E[c.id] || {}).ni, firma = '\n\nUn abrazo grande, {yo}';
+  return rellenar((u ? POSTAL_USTED : POSTAL_TU).replace(' Un abrazo grande, {yo}', '') + (inv ? (u ? INVITA_USTED : INVITA_TU) : '') + firma, nombreDe(c)); };
 // respondió: marcado como tal, o recibió la invitación (se envía al responder), o le compró a usted
 const respondio = (c) => { const x = E[c.id] || {}; return c.v && !x.nr && !x.sinwa && !!(x.r || x.s2 || deQuien(c) === 'yo'); };
 const gastaCupo = (c) => { const x = E[c.id] || {}; return c.v && !x.sinwa && !x.ni && x.d !== 'no' && !respondio(c) && !!(x.d === 'si' || x.s1); };
@@ -674,7 +679,7 @@ function pintarPostal() {
   if (!lista.length) { $('#n-lista').innerHTML = '<p style="margin:0">Nadie en esta lista.</p>'; return; }
   $('#n-lista').innerHTML = `<p class="sub" style="margin-top:0">${lista.length} personas${lista.length > 50 ? '. Se muestran las primeras 50' : ''}.</p>` + lista.slice(0, 50).map((c) => `<div class="item" data-id="${esc(c.id)}"><div class="fila" style="justify-content:space-between"><div><b>${esc(c.f)}</b> ${apoyo(c) ? pillApoyo(c) : ''}<div class="sub">${esc(numBonito(c))}</div></div>
     <div class="fila">${f === 'env' ? '<button class="btn peq" data-acc="noenvie">No la envié</button>' : (f === 'cupo' ? '<button class="btn peq" data-acc="sir">Sí me respondió</button>' : '<button class="btn peq" data-acc="nr">No me ha respondido</button>') + `<button class="btn verde" data-acc="postal">Enviar postal ↗${f === 'cupo' ? ' (gasta 1)' : ''}</button>`}</div></div>
-    <div class="msg">${esc(rellenar(usaUsted(c) ? POSTAL_USTED : POSTAL_TU, nombreDe(c)))}</div></div>`).join(''); }
+    <div class="msg">${esc(textoPostal(c))}</div></div>`).join(''); }
 $('#n-filtro').addEventListener('change', pintarPostal); $('#n-buscar').addEventListener('input', pintarPostal);
 $('#n-lista').addEventListener('click', (ev) => { const b = ev.target.closest('[data-acc]'); if (!b) return; const it = b.closest('.item'), c = porId[it.dataset.id], x = est(c), a = b.dataset.acc;
   if (a === 'postal') { abrirWA(c.id, it.querySelector('.msg').textContent); x.pn = Date.now(); if (!respondio(c)) gasto(); }
